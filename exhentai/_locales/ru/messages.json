@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ Ошибка выхода!"
+  },
+  "enableWheelFlip": {
+    "message": "Перелистывание колесом мыши (Горизонтально):"
+  },
+  "doublePageAutoSpread": {
+    "message": "Авто-одиночная страница для широких разворотов:"
+  },
+  "favGalleryAdd": {
+    "message": "⭐ В избранное"
+  },
+  "favGalleryAdded": {
+    "message": "★ В избранном"
+  },
+  "historySubtabRecent": {
+    "message": "Недавние"
+  },
+  "historySubtabFavorites": {
+    "message": "★ Избранное"
+  },
+  "historySubtabInProgress": {
+    "message": "В процессе"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "Поиск по названию галереи или языку..."
+  },
+  "gridHideCompleted": {
+    "message": "Скрыть прочитанные галереи"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ Авто"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}с"
+  },
+  "searchExcludeTagHint": {
+    "message": "Клик: Добавить | Alt+Клик: Исключить (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "Масштаб на весь экран (Уменьшить/Увеличить):"
+  },
+  "keyFullScreen": {
+    "message": "Изображение на весь экран"
+  },
+  "keyZoomIn": {
+    "message": "Увеличить масштаб"
+  },
+  "keyZoomOut": {
+    "message": "Уменьшить масштаб"
+  },
+  "keyZoomReset": {
+    "message": "Сбросить масштаб"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ Полный: Вкл"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ Полный"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "Переключить масштаб на весь экран ({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "Увеличить ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "Уменьшить ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "Сбросить масштаб ({key})"
   }
 }

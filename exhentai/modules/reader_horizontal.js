@@ -20,6 +20,15 @@ let hasInitializedHorizontalReader = false;
 let hiddenElements = [];
 let originalBodyOverflow = '';
 let hasBoundPreviewClick = false;
+let lastWheelFlipTime = 0;
+const WHEEL_FLIP_COOLDOWN_MS = 220;
+const landscapePageIndexSet = new Set();
+const AUTOPLAY_INTERVALS_SEC = [0, 3, 5, 10];
+let autoPlayIndex = 0;
+let autoPlayTimer = null;
+const MIN_ZOOM_PERCENT = 50;
+const MAX_ZOOM_PERCENT = 300;
+const ZOOM_STEP_PERCENT = 10;
 
 // --- 新增：統一的頁碼解析函式 ---
 function getPageNumberFromUrl(url) {
@@ -73,6 +82,9 @@ function findIndexInMasterList(masterList, urlToFind) {
 function isSinglePageSlot(index) {
     if (!window.scriptSettings.doublePageMode) return true;
     if (window.scriptSettings.doublePageCoverSingle && index === 0) return true;
+    if (window.scriptSettings.doublePageAutoSpread && (landscapePageIndexSet.has(index) || landscapePageIndexSet.has(index + 1))) {
+        return true;
+    }
     if (index >= window.navigationContext.masterList.length - 1) return true;
     return false;
 }
@@ -171,6 +183,156 @@ function updateControlButtonsUI() {
         dirBtn.title = i18n.readerTitleToggleDirection || '切換翻頁與雙頁排列方向（左開 LTR / 右開 RTL）';
         dirBtn.classList.toggle('active', isRtl);
     }
+
+    const fullScreenBtn = document.getElementById('exh-fullscreen-img-btn');
+    const isFullScreen = Boolean(window.scriptSettings.fullScreenImage);
+    if (fullScreenBtn) {
+        const fsKey = (window.scriptSettings.keyFullScreen || 'F').toUpperCase();
+        fullScreenBtn.textContent = isFullScreen
+            ? (i18n.readerBtnFullScreenOn || '⛶ 全畫面:開')
+            : (i18n.readerBtnFullScreenOff || '⛶ 全畫面');
+        fullScreenBtn.title = (i18n.readerTitleToggleFullScreen || '切換圖片全畫面（超出縮小／小於放大）({key})').replace('{key}', fsKey);
+        fullScreenBtn.classList.toggle('active', isFullScreen);
+    }
+
+    const zoomResetBtn = document.getElementById('exh-zoom-reset-btn');
+    if (zoomResetBtn) {
+        const zoomPercent = getNormalizedZoomPercent();
+        const resetKey = (window.scriptSettings.keyZoomReset || '0').toUpperCase();
+        zoomResetBtn.textContent = `${zoomPercent}%`;
+        zoomResetBtn.title = (i18n.readerTitleZoomReset || '重設圖片縮放比例 ({key})').replace('{key}', resetKey);
+        zoomResetBtn.classList.toggle('active', zoomPercent !== 100);
+    }
+
+    updateAutoPlayButtonUI();
+}
+
+/**
+ * 更新自動翻頁按鈕的顯示文字與啟用樣式
+ */
+function updateAutoPlayButtonUI() {
+    const autoPlayBtn = document.getElementById('exh-autoplay-btn');
+    if (!autoPlayBtn) return;
+    const sec = AUTOPLAY_INTERVALS_SEC[autoPlayIndex] || 0;
+    if (sec > 0) {
+        const onLabel = (i18n.readerAutoPlayOn || '⏸ {sec}s').replace('{sec}', String(sec));
+        autoPlayBtn.textContent = onLabel;
+        autoPlayBtn.classList.add('active');
+    } else {
+        autoPlayBtn.textContent = i18n.readerAutoPlayOff || '▶ 自動翻頁';
+        autoPlayBtn.classList.remove('active');
+    }
+}
+
+/**
+ * 停止自動翻頁計時器並重置狀態
+ */
+function stopAutoPlay() {
+    if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+    }
+    autoPlayIndex = 0;
+    updateAutoPlayButtonUI();
+}
+
+/**
+ * 跳回目前畫廊的目錄頁面
+ */
+function returnToGallery() {
+    const targetUrl = window.navigationContext.backToGalleryUrl || window.navigationContext.cleanBaseGalleryUrl;
+    if (targetUrl) {
+        stopAutoPlay();
+        window.location.href = targetUrl;
+    }
+}
+
+/**
+ * 循環切換自動翻頁間隔（關閉 -> 3秒 -> 5秒 -> 10秒 -> 關閉）
+ */
+function cycleAutoPlay() {
+    if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+    }
+    autoPlayIndex = (autoPlayIndex + 1) % AUTOPLAY_INTERVALS_SEC.length;
+    const sec = AUTOPLAY_INTERVALS_SEC[autoPlayIndex];
+    if (sec > 0) {
+        autoPlayTimer = setInterval(() => {
+            const { currentIndex, totalImageCount } = window.navigationContext;
+            if (totalImageCount > 0 && currentIndex >= totalImageCount - 1) {
+                stopAutoPlay();
+                return;
+            }
+            stepPage(1, false);
+        }, sec * 1000);
+    }
+    updateAutoPlayButtonUI();
+}
+
+/**
+ * 點擊狀態列頁碼時，於中央容器顯示快速跳頁輸入框並處理跳轉
+ */
+function openHorizontalJumpInput() {
+    const centralContainer = document.getElementById('exh-central-container');
+    if (!centralContainer || document.getElementById('exh-jump-page-input')) return;
+
+    const totalPages = window.navigationContext.totalImageCount || window.navigationContext.masterList.length || 1;
+    const currentUrl = window.navigationContext.masterList[window.navigationContext.currentIndex];
+    const currentPage = parseInt(getPageNumberFromUrl(currentUrl) || '', 10) || (window.navigationContext.currentIndex + 1);
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = 'exh-jump-page-input';
+    input.min = '1';
+    input.max = String(totalPages);
+    input.value = String(currentPage);
+    input.placeholder = `1-${totalPages}`;
+
+    const removeInput = () => {
+        if (input.isConnected) input.remove();
+    };
+
+    input.addEventListener('keydown', async (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+            removeInput();
+            return;
+        }
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const pageNum = parseInt(input.value, 10);
+        removeInput();
+        if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > totalPages) return;
+
+        const targetIdx = pageNum - 1;
+        const { galleryId, cleanBaseGalleryUrl, backToGalleryUrl, imagesPerIndexPage } = window.navigationContext;
+        const baseUrl = cleanBaseGalleryUrl || backToGalleryUrl;
+        const perPage = imagesPerIndexPage || 40;
+        const targetGalleryPage = Math.floor(targetIdx / perPage);
+
+        await ensurePagesAreIndexed(galleryId, [targetGalleryPage], baseUrl);
+        rebuildSlider(window.navigationContext.masterList);
+
+        const matchedIdx = window.navigationContext.masterList.findIndex(
+            link => parseInt(getPageNumberFromUrl(link) || '', 10) === pageNum
+        );
+        const resolvedIdx = matchedIdx !== -1
+            ? matchedIdx
+            : Math.max(0, Math.min(window.navigationContext.masterList.length - 1, targetIdx));
+        navigateTo(resolvedIdx, window.navigationContext.masterList[resolvedIdx] || null);
+    });
+
+    input.addEventListener('blur', removeInput);
+
+    const statusText = document.getElementById('exh-status-text');
+    if (statusText && statusText.parentElement === centralContainer) {
+        statusText.insertAdjacentElement('afterend', input);
+    } else {
+        centralContainer.prepend(input);
+    }
+    input.focus();
+    input.select();
 }
 
 /**
@@ -217,7 +379,10 @@ function createStatusDisplay() {
 
     const statusText = document.createElement('span');
     statusText.id = 'exh-status-text';
+    statusText.style.cursor = 'pointer';
+    statusText.title = '點擊輸入頁碼快速跳頁';
     statusText.textContent = i18n.readerStatusInitializing || 'ExHentai 小幫手：正在初始化...';
+    statusText.addEventListener('click', openHorizontalJumpInput);
 
     const nextPreviewArea = document.createElement('div');
     nextPreviewArea.id = 'exh-next-previews';
@@ -256,6 +421,40 @@ function createStatusDisplay() {
         refreshCurrentSlotsLayout();
     });
 
+    // 圖片全畫面縮放切換按鈕
+    const fullScreenBtn = document.createElement('button');
+    fullScreenBtn.id = 'exh-fullscreen-img-btn';
+    fullScreenBtn.className = 'exh-status-ctrl-btn';
+    fullScreenBtn.addEventListener('click', toggleFullScreenImage);
+
+    // 圖片縮放比例控制按鈕群 (- / 100% / +)
+    const zoomOutBtn = document.createElement('button');
+    zoomOutBtn.id = 'exh-zoom-out-btn';
+    zoomOutBtn.className = 'exh-status-ctrl-btn exh-zoom-step-btn';
+    zoomOutBtn.textContent = '−';
+    zoomOutBtn.title = (i18n.readerTitleZoomOut || '縮小圖片比例 ({key})').replace('{key}', (window.scriptSettings.keyZoomOut || '-').toUpperCase());
+    zoomOutBtn.addEventListener('click', () => adjustImageZoom(-ZOOM_STEP_PERCENT));
+
+    const zoomResetBtn = document.createElement('button');
+    zoomResetBtn.id = 'exh-zoom-reset-btn';
+    zoomResetBtn.className = 'exh-status-ctrl-btn';
+    zoomResetBtn.textContent = `${getNormalizedZoomPercent()}%`;
+    zoomResetBtn.addEventListener('click', resetImageZoom);
+
+    const zoomInBtn = document.createElement('button');
+    zoomInBtn.id = 'exh-zoom-in-btn';
+    zoomInBtn.className = 'exh-status-ctrl-btn exh-zoom-step-btn';
+    zoomInBtn.textContent = '+';
+    zoomInBtn.title = (i18n.readerTitleZoomIn || '放大圖片比例 ({key})').replace('{key}', (window.scriptSettings.keyZoomIn || '=').toUpperCase());
+    zoomInBtn.addEventListener('click', () => adjustImageZoom(ZOOM_STEP_PERCENT));
+
+    // 自動翻頁切換按鈕
+    const autoPlayBtn = document.createElement('button');
+    autoPlayBtn.id = 'exh-autoplay-btn';
+    autoPlayBtn.className = 'exh-status-ctrl-btn';
+    autoPlayBtn.textContent = i18n.readerAutoPlayOff || '▶ 自動翻頁';
+    autoPlayBtn.addEventListener('click', cycleAutoPlay);
+
     // *** 新增：建立返回目錄按鈕 ***
     const exitButtonLink = document.createElement('a');
     exitButtonLink.id = 'exh-exit-btn';
@@ -276,6 +475,11 @@ function createStatusDisplay() {
     centralContainer.appendChild(doublePageBtn);
     centralContainer.appendChild(coverSingleBtn);
     centralContainer.appendChild(directionBtn);
+    centralContainer.appendChild(fullScreenBtn);
+    centralContainer.appendChild(zoomOutBtn);
+    centralContainer.appendChild(zoomResetBtn);
+    centralContainer.appendChild(zoomInBtn);
+    centralContainer.appendChild(autoPlayBtn);
     centralContainer.appendChild(exitButtonLink);
 
     const styleSheet = document.createElement("style");
@@ -287,6 +491,18 @@ function createStatusDisplay() {
         .exh-bar-hidden { display: none !important; }
         /* *** 新增：中央容器與按鈕的樣式 *** */
         #exh-central-container { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 0 10px; }
+        #exh-status-text { cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: background-color 0.15s ease; }
+        #exh-status-text:hover { background-color: rgba(255, 255, 255, 0.12); }
+        #exh-jump-page-input {
+            width: 64px;
+            padding: 2px 6px;
+            font-size: 12px;
+            border: 1px solid #3b82f6;
+            border-radius: 4px;
+            background: #1f2937;
+            color: #fff;
+            outline: none;
+        }
         .exh-status-ctrl-btn {
             background: rgba(255, 255, 255, 0.08);
             color: #ccc;
@@ -363,6 +579,77 @@ function updateStatusText() {
     statusText.textContent = `${pageInfo} ${preloadInfo}`;
 }
 
+/**
+ * 取得目前經正規化後的圖片縮放比例 (50 ~ 300)
+ * @returns {number}
+ */
+function getNormalizedZoomPercent() {
+    const raw = Number(window.scriptSettings.imageZoomScale);
+    if (!Number.isFinite(raw)) return 100;
+    return Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(raw)));
+}
+
+/**
+ * 依據目前 1P/2P 模式、圖片全畫面模式、適應視窗與縮放比例，計算並套用單張圖片的精準顯示尺寸
+ * @param {HTMLImageElement} img - 目標圖片元素
+ * @param {HTMLElement} slot - 圖片所屬槽位元素
+ */
+function applyImageSizing(img, slot) {
+    if (!img || !slot || !img.naturalWidth || !img.naturalHeight) return;
+
+    const statusBar = document.getElementById('exh-status-bar');
+    const isBarHidden = statusBar && statusBar.classList.contains('exh-bar-hidden');
+    const barHeight = (!isBarHidden && statusBar) ? statusBar.offsetHeight : 0;
+
+    const isFullScreen = Boolean(window.scriptSettings.fullScreenImage);
+    const isFit = Boolean(window.scriptSettings.fitToWindow);
+    const zoomScale = getNormalizedZoomPercent() / 100;
+    const isDoubleSlot = slot.classList.contains('exh-double-slot');
+
+    const viewportW = window.innerWidth;
+    const viewportH = Math.max(100, window.innerHeight - barHeight);
+    const boxW = isDoubleSlot ? Math.max(50, (viewportW - 4) / 2) : viewportW;
+    const boxH = viewportH;
+
+    const fitRatio = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
+    let baseRatio;
+    if (isFullScreen) {
+        // 圖片全畫面模式：超出畫面時縮小，小於畫面時放大填滿
+        baseRatio = fitRatio;
+    } else if (isFit) {
+        // 一般適應視窗模式：超出畫面時縮小，小於畫面時維持原尺寸
+        baseRatio = Math.min(1, fitRatio);
+    } else {
+        // 原始尺寸模式
+        baseRatio = 1;
+    }
+
+    const finalRatio = baseRatio * zoomScale;
+    const targetW = Math.max(1, Math.round(img.naturalWidth * finalRatio));
+    const targetH = Math.max(1, Math.round(img.naturalHeight * finalRatio));
+
+    img.style.width = `${targetW}px`;
+    img.style.height = `${targetH}px`;
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+    img.style.flexShrink = '0';
+}
+
+/**
+ * 重新計算目前所有已載入槽位中的圖片顯示尺寸
+ */
+function recalculateAllSlotImageSizes() {
+    const slider = document.getElementById('exh-image-slider');
+    if (!slider) return;
+    Array.from(slider.children).forEach(slot => {
+        slot.querySelectorAll('img').forEach(img => {
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                applyImageSizing(img, slot);
+            }
+        });
+    });
+}
+
 function applyFitStyle() {
     const existingStyle = document.getElementById(FIT_STYLE_ID);
     if (existingStyle) existingStyle.remove();
@@ -371,17 +658,27 @@ function applyFitStyle() {
     const barHeight = (!isBarHidden && statusBar) ? statusBar.offsetHeight : 0;
     const style = document.createElement('style');
     style.id = FIT_STYLE_ID;
-    if (window.scriptSettings.fitToWindow) {
-        style.textContent = `
-            #exh-viewer { height: calc(100vh - ${barHeight}px) !important; }
-            .exh-image-slot { align-items: center !important; }`;
-    } else {
-        style.textContent = `
-            #exh-viewer { height: 100vh !important; overflow-y: auto !important; }
-            .exh-image-slot { align-items: flex-start !important; }
-            .exh-image-slot img { max-height: none !important; }`;
-    }
+
+    const isFullScreen = Boolean(window.scriptSettings.fullScreenImage);
+    const isFit = Boolean(window.scriptSettings.fitToWindow);
+    const zoomPercent = getNormalizedZoomPercent();
+    const needsSlotScroll = !isFit || zoomPercent > 100;
+
+    style.textContent = `
+        #exh-viewer { height: calc(100vh - ${barHeight}px) !important; overflow: hidden !important; }
+        .exh-image-slot {
+            overflow: ${needsSlotScroll ? 'auto' : 'hidden'} !important;
+            justify-content: safe center !important;
+            align-items: safe center !important;
+        }
+        ${isFullScreen ? `
+        .exh-image-slot:not(.exh-double-slot) img { width: 100%; height: 100%; object-fit: contain; }
+        .exh-image-slot.exh-double-slot img { width: calc(50% - 2px); height: 100%; object-fit: contain; }
+        ` : (!isFit ? `.exh-image-slot img { max-height: none !important; }` : '')}
+    `;
     document.head.appendChild(style);
+    recalculateAllSlotImageSizes();
+    updateControlButtonsUI();
 }
 
 function setPreviewBarVisibility(shouldHide) {
@@ -393,8 +690,48 @@ function setPreviewBarVisibility(shouldHide) {
 }
 
 async function toggleFitToWindow() {
-    window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
-    await browser.storage.local.set({ fitToWindow: window.scriptSettings.fitToWindow });
+    if (window.scriptSettings.fullScreenImage) {
+        window.scriptSettings.fullScreenImage = false;
+        window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
+        await browser.storage.local.set({
+            fullScreenImage: false,
+            fitToWindow: window.scriptSettings.fitToWindow,
+        });
+    } else {
+        window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
+        await browser.storage.local.set({ fitToWindow: window.scriptSettings.fitToWindow });
+    }
+    applyFitStyle();
+}
+
+/**
+ * 切換圖片全畫面縮放模式（超出畫面縮小、小於全畫面時放大，同時支援 1P 與 2P）
+ */
+async function toggleFullScreenImage() {
+    window.scriptSettings.fullScreenImage = !window.scriptSettings.fullScreenImage;
+    await browser.storage.local.set({ fullScreenImage: window.scriptSettings.fullScreenImage });
+    applyFitStyle();
+}
+
+/**
+ * 依指定增量調整圖片顯示縮放比例並持久化設定
+ * @param {number} deltaPercent - 縮放百分比增減量（正值為放大、負值為縮小）
+ */
+async function adjustImageZoom(deltaPercent) {
+    const current = getNormalizedZoomPercent();
+    const next = Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, current + deltaPercent));
+    if (next === current) return;
+    window.scriptSettings.imageZoomScale = next;
+    await browser.storage.local.set({ imageZoomScale: next });
+    applyFitStyle();
+}
+
+/**
+ * 將圖片顯示縮放比例重設為 100%
+ */
+async function resetImageZoom() {
+    window.scriptSettings.imageZoomScale = 100;
+    await browser.storage.local.set({ imageZoomScale: 100 });
     applyFitStyle();
 }
 
@@ -470,15 +807,19 @@ function setSlotError(slot, message, pageIdentifier) {
 }
 
 /**
- * 建立具備破圖智慧重載能力的圖片元素
+ * 建立具備破圖智慧重載能力與載入回呼的圖片元素
  * @param {string} galleryId - 圖庫 ID
  * @param {string} pageUrl - 圖片頁面網址
  * @param {string} imgUrl - 圖片網址
  * @param {HTMLElement} slot - 所屬槽位
+ * @param {Function|null} [onLoadCallback=null] - 圖片載入完成後的回呼函式
  * @returns {HTMLImageElement}
  */
-function createReaderImageElement(galleryId, pageUrl, imgUrl, slot) {
+function createReaderImageElement(galleryId, pageUrl, imgUrl, slot, onLoadCallback = null) {
     const img = document.createElement('img');
+    if (typeof onLoadCallback === 'function') {
+        img.onload = () => onLoadCallback(img);
+    }
     img.onerror = async () => {
         console.warn(`[ExH] 圖片 ${imgUrl} 載入失敗。正在嘗試智慧重載...`);
         img.onerror = null;
@@ -494,6 +835,31 @@ function createReaderImageElement(galleryId, pageUrl, imgUrl, slot) {
     };
     img.src = imgUrl;
     return img;
+}
+
+/**
+ * 處理圖片載入後的橫向跨頁圖偵測，必要時將該槽位即時調整為單頁顯示
+ * @param {HTMLImageElement} img - 已載入的圖片元素
+ * @param {number} imgIndex - 該圖片在 masterList 中的索引
+ * @param {HTMLElement} slot - 圖片所屬的槽位容器
+ * @param {boolean} isRtl - 目前是否為右開 (RTL) 閱讀方向
+ */
+function handleLandscapeImageCheck(img, imgIndex, slot, isRtl) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    if (img.naturalWidth > img.naturalHeight * 1.05 && !landscapePageIndexSet.has(imgIndex)) {
+        landscapePageIndexSet.add(imgIndex);
+        if (window.scriptSettings.doublePageAutoSpread && slot && slot.classList.contains('exh-double-slot')) {
+            slot.classList.remove('exh-double-slot', 'exh-rtl-slot');
+            while (slot.children.length > 1) {
+                slot.removeChild(slot.lastChild);
+            }
+            slot.dataset.renderedMode = `1P_${isRtl ? 'RTL' : 'LTR'}`;
+            updateStatusText();
+            slot.querySelectorAll('img').forEach(remainImg => applyImageSizing(remainImg, slot));
+            return;
+        }
+    }
+    applyImageSizing(img, slot);
 }
 
 async function loadSlot(index) {
@@ -531,11 +897,23 @@ async function loadSlot(index) {
 
         while (slot.firstChild) slot.removeChild(slot.firstChild);
 
-        const primaryImg = createReaderImageElement(galleryId, pageUrl, imgUrl, slot);
+        const primaryImg = createReaderImageElement(
+            galleryId,
+            pageUrl,
+            imgUrl,
+            slot,
+            (loadedImg) => handleLandscapeImageCheck(loadedImg, index, slot, isRtl)
+        );
         slot.appendChild(primaryImg);
 
         if (shouldDouble && secondImgUrl && secondaryPageUrl) {
-            const secondaryImg = createReaderImageElement(galleryId, secondaryPageUrl, secondImgUrl, slot);
+            const secondaryImg = createReaderImageElement(
+                galleryId,
+                secondaryPageUrl,
+                secondImgUrl,
+                slot,
+                (loadedImg) => handleLandscapeImageCheck(loadedImg, index + 1, slot, isRtl)
+            );
             slot.appendChild(secondaryImg);
         }
 
@@ -670,13 +1048,14 @@ async function proactiveIndexCheck(currentIndex) {
     }
 }
 
-async function navigateTo(targetIndex, targetUrlOverride = null) {
+async function navigateTo(targetIndex, targetUrlOverride = null, allowBoundaryExit = false) {
     if (window.navigationContext.isNavigating) {
         return;
     }
     window.navigationContext.isNavigating = true;
     try {
         const { galleryId, totalGalleryPages, cleanBaseGalleryUrl, backToGalleryUrl } = window.navigationContext;
+        const safeTotalGalleryPages = totalGalleryPages || 1;
         const baseUrl = cleanBaseGalleryUrl || backToGalleryUrl;
         const currentUrlBeforeWait = window.navigationContext.masterList[window.navigationContext.currentIndex] || window.location.href;
         const relativeStep = targetIndex - window.navigationContext.currentIndex;
@@ -720,6 +1099,9 @@ async function navigateTo(targetIndex, targetUrlOverride = null) {
                     return;
                 }
             } else {
+                if (allowBoundaryExit) {
+                    returnToGallery();
+                }
                 return;
             }
         }
@@ -728,7 +1110,7 @@ async function navigateTo(targetIndex, targetUrlOverride = null) {
             const indexedPageNumbers = await getIndexedPageNumbers();
             const lastIndexedPage = indexedPageNumbers.length > 0 ? Math.max(...indexedPageNumbers) : -1;
 
-            if (lastIndexedPage < totalGalleryPages - 1) {
+            if (lastIndexedPage < safeTotalGalleryPages - 1) {
                 const nextPageToIndex = lastIndexedPage + 1;
                 const previousMasterListLength = window.navigationContext.masterList.length;
                 await ensurePagesAreIndexed(galleryId, [nextPageToIndex], baseUrl);
@@ -748,6 +1130,9 @@ async function navigateTo(targetIndex, targetUrlOverride = null) {
                     return;
                 }
             } else {
+                if (allowBoundaryExit) {
+                    returnToGallery();
+                }
                 return;
             }
         }
@@ -779,24 +1164,113 @@ async function navigateTo(targetIndex, targetUrlOverride = null) {
     }
 }
 
-function handleHorizontalKeyDown(event) {
-    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
-    const key = event.key.toLowerCase();
-    
+/**
+ * 依據指定方向進行翻頁步進（支援單頁、雙頁模式、橫向寬圖單頁、跨分頁索引與頭尾頁跳回目錄）
+ * @param {number} direction - 翻頁方向：1 為下一頁，-1 為上一頁
+ * @param {boolean} [allowBoundaryExit=true] - 位於頭頁往回翻或尾頁往後翻時，是否跳回畫廊目錄
+ */
+function stepPage(direction, allowBoundaryExit = true) {
     const currentUrl = window.location.href;
     const resolvedIndexFromPath = findIndexInMasterList(window.navigationContext.masterList, currentUrl);
     const baseIndex = resolvedIndexFromPath !== -1 ? resolvedIndexFromPath : window.navigationContext.currentIndex;
-    
+
     if (resolvedIndexFromPath !== -1 && resolvedIndexFromPath !== window.navigationContext.currentIndex) {
         window.navigationContext.currentIndex = resolvedIndexFromPath;
     }
-    if (key === window.scriptSettings.keyFit) { toggleFitToWindow(); return; }
-    if (key === window.scriptSettings.keyHide) { togglePreviewBar(); return; }
-    if (key === window.scriptSettings.keyExit) {
+
+    if (direction > 0) {
+        const forwardStep = (window.scriptSettings.doublePageMode && !isSinglePageSlot(baseIndex)) ? 2 : 1;
+        navigateTo(baseIndex + forwardStep, null, allowBoundaryExit);
+    } else if (direction < 0) {
+        let backwardStep = 1;
+        if (window.scriptSettings.doublePageMode) {
+            if (baseIndex === 1 && window.scriptSettings.doublePageCoverSingle) {
+                backwardStep = 1;
+            } else if (baseIndex > 0 && isSinglePageSlot(baseIndex - 1)) {
+                backwardStep = 1;
+            } else {
+                backwardStep = 2;
+            }
+        }
+        // 若目前並非位於索引 0（例如雙頁模式在第 2 頁往回翻 2 頁），先停在第 1 頁，避免未看第 1 頁就直接跳回目錄
+        const targetIndex = (baseIndex > 0 && baseIndex - backwardStep < 0) ? 0 : baseIndex - backwardStep;
+        navigateTo(targetIndex, null, allowBoundaryExit);
+    }
+}
+
+/**
+ * 判斷按下的按鍵是否符合目標快捷鍵（針對 '=' / '+' 與 '-' / '_' 提供鍵盤相容支援）
+ * @param {string} pressedKey - 使用者按下的按鍵（小寫）
+ * @param {string} configuredKey - 設定的快捷鍵（小寫）
+ * @returns {boolean}
+ */
+function matchesHotkey(pressedKey, configuredKey) {
+    if (!pressedKey || !configuredKey) return false;
+    const target = String(configuredKey).toLowerCase();
+    if (pressedKey === target) return true;
+    if (target === '=' && pressedKey === '+') return true;
+    if (target === '+' && pressedKey === '=') return true;
+    if (target === '-' && pressedKey === '_') return true;
+    return false;
+}
+
+/**
+ * 處理水平閱讀模式的滑鼠滾輪翻頁事件，具備縮放保護、狀態列保護、原始尺寸與放大捲動保護與 220ms 防抖冷卻
+ * @param {WheelEvent} event - 滑鼠滾輪事件物件
+ */
+function handleHorizontalWheel(event) {
+    if (!window.scriptSettings.enableWheelFlip) return;
+    if (event.ctrlKey || event.target?.tagName === 'INPUT' || event.target?.tagName === 'TEXTAREA') return;
+    if (event.target?.closest?.('#exh-status-bar')) return;
+
+    if (!window.scriptSettings.fitToWindow || getNormalizedZoomPercent() > 100) {
+        const activeSlot = document.getElementById('exh-image-slider')?.children?.[window.navigationContext.currentIndex];
+        const scrollContainer = (activeSlot && activeSlot.scrollHeight > activeSlot.clientHeight + 2)
+            ? activeSlot
+            : document.getElementById('exh-viewer');
+        if (scrollContainer && scrollContainer.scrollHeight > scrollContainer.clientHeight + 2) {
+            if (event.deltaY > 0 && scrollContainer.scrollTop + scrollContainer.clientHeight < scrollContainer.scrollHeight - 5) {
+                return;
+            }
+            if (event.deltaY < 0 && scrollContainer.scrollTop > 5) {
+                return;
+            }
+        }
+    }
+
+    if (Math.abs(event.deltaY) < 15) return;
+
+    const now = Date.now();
+    if (now - lastWheelFlipTime < WHEEL_FLIP_COOLDOWN_MS) {
+        event.preventDefault();
+        return;
+    }
+
+    lastWheelFlipTime = now;
+    event.preventDefault();
+    if (event.deltaY > 0) {
+        stepPage(1);
+    } else if (event.deltaY < 0) {
+        stepPage(-1);
+    }
+}
+
+function handleHorizontalKeyDown(event) {
+    if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+
+    if (matchesHotkey(key, window.scriptSettings.keyFit)) { toggleFitToWindow(); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyFullScreen)) { event.preventDefault(); toggleFullScreenImage(); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyZoomIn)) { event.preventDefault(); adjustImageZoom(ZOOM_STEP_PERCENT); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyZoomOut)) { event.preventDefault(); adjustImageZoom(-ZOOM_STEP_PERCENT); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyZoomReset)) { event.preventDefault(); resetImageZoom(); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyHide)) { togglePreviewBar(); return; }
+    if (matchesHotkey(key, window.scriptSettings.keyExit)) {
         if (window.navigationContext.backToGalleryUrl) window.location.href = window.navigationContext.backToGalleryUrl;
         return;
     }
-    if (key === window.scriptSettings.keyClear) {
+    if (matchesHotkey(key, window.scriptSettings.keyClear)) {
         if (window.navigationContext.preloadedPages) {
             window.navigationContext.preloadedPages.clear();
         }
@@ -821,26 +1295,7 @@ function handleHorizontalKeyDown(event) {
         const isLeftAction = (key === 'arrowleft' || key === window.scriptSettings.keyPrev);
         const isRtl = Boolean(window.scriptSettings.reverseReadingDirection);
         const shouldGoForward = isRtl ? isLeftAction : !isLeftAction;
-
-        if (shouldGoForward) {
-            const forwardStep = (window.scriptSettings.doublePageMode && !isSinglePageSlot(baseIndex)) ? 2 : 1;
-            const nextTarget = Math.min(window.navigationContext.masterList.length, baseIndex + forwardStep);
-            // 若在目前已索引的尾端剛好只剩 1 頁但後面還有未索引分頁，則維持 +forwardStep 觸發跨頁索引
-            const effectiveTarget = (baseIndex + forwardStep < window.navigationContext.totalImageCount)
-                ? baseIndex + forwardStep
-                : Math.min(window.navigationContext.masterList.length - 1, nextTarget);
-            navigateTo(effectiveTarget);
-        } else {
-            let backwardStep = 1;
-            if (window.scriptSettings.doublePageMode) {
-                if (baseIndex === 1 && window.scriptSettings.doublePageCoverSingle) {
-                    backwardStep = 1;
-                } else {
-                    backwardStep = 2;
-                }
-            }
-            navigateTo(baseIndex - backwardStep);
-        }
+        stepPage(shouldGoForward ? 1 : -1);
     }
 }
 
@@ -918,6 +1373,8 @@ function runHorizontalSliderReader() {
     setTimeout(() => { slider.style.transition = ''; }, 50);
     applyFitStyle();
     document.addEventListener('keydown', handleHorizontalKeyDown, true);
+    window.addEventListener('wheel', handleHorizontalWheel, { passive: false, capture: true });
+    window.addEventListener('resize', recalculateAllSlotImageSizes);
 }
 
 function handlePreviewClick(e) {
@@ -953,10 +1410,17 @@ function listenForSettingsChanges() {
             return;
         }
 
-        // 處理「圖片適應視窗」的變更
-        if (changes.fitToWindow) {
-            const newValue = changes.fitToWindow.newValue;
-            window.scriptSettings.fitToWindow = newValue;
+        // 處理「圖片適應視窗 / 全畫面縮放 / 縮放比例」的變更
+        if (changes.fitToWindow || changes.fullScreenImage || changes.imageZoomScale) {
+            if (changes.fitToWindow !== undefined) {
+                window.scriptSettings.fitToWindow = changes.fitToWindow.newValue;
+            }
+            if (changes.fullScreenImage !== undefined) {
+                window.scriptSettings.fullScreenImage = changes.fullScreenImage.newValue;
+            }
+            if (changes.imageZoomScale !== undefined) {
+                window.scriptSettings.imageZoomScale = changes.imageZoomScale.newValue;
+            }
             applyFitStyle();
         }
 
@@ -967,18 +1431,26 @@ function listenForSettingsChanges() {
             setPreviewBarVisibility(newValue);
         }
 
-        // 處理「雙頁模式 / 封面單頁 / 閱讀方向」的變更
-        if (changes.doublePageMode || changes.doublePageCoverSingle || changes.reverseReadingDirection) {
+        // 處理「雙頁模式 / 封面單頁 / 橫向跨頁自動單頁 / 閱讀方向」的變更
+        if (changes.doublePageMode || changes.doublePageCoverSingle || changes.doublePageAutoSpread || changes.reverseReadingDirection) {
             if (changes.doublePageMode !== undefined) {
                 window.scriptSettings.doublePageMode = changes.doublePageMode.newValue;
             }
             if (changes.doublePageCoverSingle !== undefined) {
                 window.scriptSettings.doublePageCoverSingle = changes.doublePageCoverSingle.newValue;
             }
+            if (changes.doublePageAutoSpread !== undefined) {
+                window.scriptSettings.doublePageAutoSpread = changes.doublePageAutoSpread.newValue;
+            }
             if (changes.reverseReadingDirection !== undefined) {
                 window.scriptSettings.reverseReadingDirection = changes.reverseReadingDirection.newValue;
             }
             refreshCurrentSlotsLayout();
+        }
+
+        // 處理「滑鼠滾輪翻頁」的變更
+        if (changes.enableWheelFlip !== undefined) {
+            window.scriptSettings.enableWheelFlip = changes.enableWheelFlip.newValue;
         }
 
         // 處理「預先載入數量」的變更
@@ -1032,6 +1504,10 @@ export function teardownHorizontalReader() {
     if (statusStyle) statusStyle.remove();
 
     document.removeEventListener('keydown', handleHorizontalKeyDown, true);
+    window.removeEventListener('wheel', handleHorizontalWheel, { capture: true });
+    window.removeEventListener('resize', recalculateAllSlotImageSizes);
+    stopAutoPlay();
+    landscapePageIndexSet.clear();
     if (hasBoundPreviewClick) {
         document.body.removeEventListener('click', handlePreviewClick, true);
         hasBoundPreviewClick = false;

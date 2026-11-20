@@ -11,12 +11,27 @@ const SETTINGS_KEYS = [
     'cacheSize',
     'maxHistoryCount',
     'fitToWindow',
+    'fullScreenImage',
+    'imageZoomScale',
     'hidePreviewBar',
     'doublePageMode',
     'doublePageCoverSingle',
+    'doublePageAutoSpread',
+    'enableWheelFlip',
+    'hideCompletedInGrid',
     'reverseReadingDirection',
     'themeMode',
     'uiLanguage',
+    'keyPrev',
+    'keyNext',
+    'keyFit',
+    'keyFullScreen',
+    'keyZoomIn',
+    'keyZoomOut',
+    'keyZoomReset',
+    'keyHide',
+    'keyExit',
+    'keyClear',
     'hotkeys'
 ];
 
@@ -45,12 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
             uploadersRes,
             blockedTagsRes,
             progressRes,
+            savedGalleriesRes,
             settingsObj
         ] = await Promise.all([
             browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
             browser.runtime.sendMessage({ type: 'get_blocked_uploaders' }).catch(() => ({ uploaders: [] })),
             browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] })),
             browser.runtime.sendMessage({ type: 'get_reading_progress' }).catch(() => ({ progressMap: {} })),
+            browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] })),
             browser.storage.local.get(SETTINGS_KEYS).catch(() => ({}))
         ]);
 
@@ -58,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const uploaders = uploadersRes?.uploaders || [];
         const blockedTags = blockedTagsRes?.blockedTags || [];
         const progressMap = progressRes?.progressMap || {};
+        const savedGalleries = savedGalleriesRes?.galleries || [];
 
         const exportObj = {};
 
@@ -90,7 +108,8 @@ document.addEventListener('DOMContentLoaded', () => {
             version: browser.runtime.getManifest().version,
             exportedAt: new Date().toISOString(),
             settings: settingsObj,
-            readingProgress: progressMap
+            readingProgress: progressMap,
+            savedGalleries: savedGalleries
         };
 
         const exportText = JSON.stringify(exportObj, null, 2);
@@ -158,11 +177,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const [
             existingTagsRes,
             existingUploadersRes,
-            existingBlockedTagsRes
+            existingBlockedTagsRes,
+            existingSettings
         ] = await Promise.all([
             browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
             browser.runtime.sendMessage({ type: 'get_blocked_uploaders' }).catch(() => ({ uploaders: [] })),
-            browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] }))
+            browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] })),
+            browser.storage.local.get(SETTINGS_KEYS).catch(() => ({}))
         ]);
 
         const existingTags = existingTagsRes?.tags || [];
@@ -175,7 +196,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const uploadersToAdd = [];
         const blockedTagsToAdd = [];
         let restoredSettingsCount = 0;
-        let restoredProgressCount = 0;
+        let restoredProgressAddedCount = 0;
+        let restoredProgressUpdatedCount = 0;
+        let restoredGalleriesCount = 0;
         let hasValidEntries = false;
 
         const KNOWN_NAMESPACES = new Set([
@@ -192,12 +215,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     const validSettings = {};
                     for (const k of SETTINGS_KEYS) {
                         if (meta.settings[k] !== undefined) {
-                            validSettings[k] = meta.settings[k];
-                            restoredSettingsCount++;
+                            hasValidEntries = true;
+                            if (JSON.stringify(existingSettings[k]) !== JSON.stringify(meta.settings[k])) {
+                                validSettings[k] = meta.settings[k];
+                                restoredSettingsCount++;
+                            }
                         }
                     }
                     if (restoredSettingsCount > 0) {
-                        hasValidEntries = true;
                         await browser.storage.local.set(validSettings);
                     }
                 }
@@ -205,12 +230,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     const progEntries = Object.keys(meta.readingProgress);
                     if (progEntries.length > 0) {
                         hasValidEntries = true;
-                        restoredProgressCount = progEntries.length;
-                        await browser.runtime.sendMessage({
+                        const progRes = await browser.runtime.sendMessage({
                             type: 'batch_update_reading_progress',
                             progressMapToMerge: meta.readingProgress
-                        });
+                        }).catch(() => null);
+                        restoredProgressAddedCount = progRes?.addedCount ?? 0;
+                        restoredProgressUpdatedCount = progRes?.updatedCount ?? 0;
                     }
+                }
+                if (Array.isArray(meta.savedGalleries) && meta.savedGalleries.length > 0) {
+                    hasValidEntries = true;
+                    const mergeRes = await browser.runtime.sendMessage({
+                        type: 'batch_update_saved_galleries',
+                        galleriesToMerge: meta.savedGalleries
+                    }).catch(() => null);
+                    restoredGalleriesCount = mergeRes?.addedCount ?? 0;
                 }
                 continue;
             }
@@ -262,8 +296,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const addedCount = tagsToAdd.length + uploadersToAdd.length + blockedTagsToAdd.length + restoredProgressCount;
-        const updatedCount = tagsToUpdate.length + restoredSettingsCount;
+        const addedCount = tagsToAdd.length + uploadersToAdd.length + blockedTagsToAdd.length + restoredProgressAddedCount + restoredGalleriesCount;
+        const updatedCount = tagsToUpdate.length + restoredSettingsCount + restoredProgressUpdatedCount;
 
         if (tagsToAdd.length > 0 || tagsToUpdate.length > 0) {
             await browser.runtime.sendMessage({

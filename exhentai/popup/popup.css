@@ -310,6 +310,85 @@ hr {
     gap: 10px;
 }
 
+.history-controls-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.history-subtabs {
+    display: flex;
+    gap: 6px;
+}
+
+.history-subtabs button {
+    flex: 1;
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    border: 1px solid var(--input-border);
+    padding: 5px 8px;
+    font-size: 12px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+}
+
+.history-subtabs button:hover {
+    background-color: var(--hover-bg);
+}
+
+.history-subtabs button.active {
+    background-color: var(--tab-active-color);
+    border-color: var(--tab-active-color);
+    color: #fff;
+    font-weight: bold;
+}
+
+.history-search-container {
+    width: 100%;
+}
+
+#history-search-input {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--input-border);
+    background-color: var(--input-bg);
+    color: var(--input-text);
+    font-size: 13px;
+    box-sizing: border-box;
+}
+
+#history-search-input:focus {
+    outline: none;
+    border-color: var(--tab-active-color);
+}
+
+.history-item-fav-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: none;
+    color: #aaa;
+    font-size: 16px;
+    line-height: 24px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 50%;
+    padding: 0;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.history-item-fav-btn:hover {
+    background-color: var(--hover-bg);
+    color: #f59e0b;
+}
+
+.history-item-fav-btn.is-favorited {
+    color: #f59e0b;
+}
+
 .bookmarks-header-buttons {
     display: flex;
     gap: 8px;

@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ Falha ao sair!"
+  },
+  "enableWheelFlip": {
+    "message": "Passar página com a roda do mouse (Horizontal):"
+  },
+  "doublePageAutoSpread": {
+    "message": "Página única automática para imagens largas:"
+  },
+  "favGalleryAdd": {
+    "message": "⭐ Favoritar"
+  },
+  "favGalleryAdded": {
+    "message": "★ Favoritado"
+  },
+  "historySubtabRecent": {
+    "message": "Recentes"
+  },
+  "historySubtabFavorites": {
+    "message": "★ Favoritos"
+  },
+  "historySubtabInProgress": {
+    "message": "Em andamento"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "Pesquisar título da galeria ou idioma..."
+  },
+  "gridHideCompleted": {
+    "message": "Ocultar galerias concluídas"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ Auto"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}s"
+  },
+  "searchExcludeTagHint": {
+    "message": "Clique: Adicionar | Alt+Clique: Excluir (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "Escala de imagem em tela cheia (Reduzir/Ampliar):"
+  },
+  "keyFullScreen": {
+    "message": "Alternar imagem em tela cheia"
+  },
+  "keyZoomIn": {
+    "message": "Aumentar zoom da imagem"
+  },
+  "keyZoomOut": {
+    "message": "Diminuir zoom da imagem"
+  },
+  "keyZoomReset": {
+    "message": "Redefinir zoom"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ Cheia: Lig"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ Cheia"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "Alternar ajuste em tela cheia ({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "Aumentar zoom ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "Diminuir zoom ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "Redefinir zoom ({key})"
   }
 }

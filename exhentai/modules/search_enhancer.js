@@ -8,6 +8,7 @@
  */
 let hasInitializedSearchEnhancer = false;
 let hasBoundSearchEnhancerClick = false;
+let searchExcludeHintText = '左鍵：加入搜尋 | Alt+左鍵：排除此標籤 (-tag)';
 
 function injectCSS() {
     const styleId = 'exh-search-enhancer-style';
@@ -104,22 +105,31 @@ function injectCSS() {
     document.head.appendChild(style);
 }
 
-// *** 修正 ***: 使用更可靠的字串方法重寫正規化函式
+/**
+ * 正規化標籤字串，移除引號與結尾 '$' 並保留開頭的反向排除負號 '-'
+ * @param {string} tagString - 原始或搜尋欄中的標籤字串
+ * @returns {string}
+ */
 function normalizeTag(tagString) {
-    let cleaned = tagString.trim();
+    let cleaned = String(tagString || '').trim();
+    const isExcluded = cleaned.startsWith('-');
+    if (isExcluded) {
+        cleaned = cleaned.slice(1).trim();
+    }
     // 移除所有的引號
     cleaned = cleaned.replace(/"/g, '');
     // 移除結尾的 '$'
     if (cleaned.endsWith('$')) {
         cleaned = cleaned.slice(0, -1);
     }
-    return cleaned;
+    return isExcluded ? `-${cleaned}` : cleaned;
 }
 
 const VALID_TAG_TYPES = ['artist', 'group', 'parody', 'character', 'language', 'female', 'male', 'mixed', 'cosplay', 'reclass'];
 
 function getTagColorClass(tagKey) {
-    const type = (tagKey || '').split(':')[0];
+    const baseKey = (tagKey || '').replace(/^-/, '');
+    const type = baseKey.split(':')[0];
     const colorType = VALID_TAG_TYPES.includes(type) ? type : 'other';
     return `exh-search-tag--${colorType}`;
 }
@@ -154,6 +164,7 @@ function renderTags(allTags, filter, searchTerm, container) {
         tagEl.className = `exh-search-tag ${getTagColorClass(tag.original)}`;
         tagEl.textContent = tag.display;
         tagEl.dataset.tag = tag.original;
+        tagEl.title = searchExcludeHintText;
         fragment.appendChild(tagEl);
     });
     container.appendChild(fragment);
@@ -165,8 +176,10 @@ const selectedSearchTags = new Set();
 const BOOKMARK_CATEGORY_ORDER = ['language', 'parody', 'group', 'artist'];
 
 function compareTagKeys(aKey, bKey) {
-    const typeA = (aKey || '').split(':')[0];
-    const typeB = (bKey || '').split(':')[0];
+    const cleanA = (aKey || '').replace(/^-/, '');
+    const cleanB = (bKey || '').replace(/^-/, '');
+    const typeA = cleanA.split(':')[0];
+    const typeB = cleanB.split(':')[0];
 
     const indexA = BOOKMARK_CATEGORY_ORDER.indexOf(typeA);
     const indexB = BOOKMARK_CATEGORY_ORDER.indexOf(typeB);
@@ -175,7 +188,7 @@ function compareTagKeys(aKey, bKey) {
     const orderB = indexB === -1 ? BOOKMARK_CATEGORY_ORDER.length : indexB;
 
     if (orderA !== orderB) return orderA - orderB;
-    return (aKey || '').localeCompare(bKey || '');
+    return cleanA.localeCompare(cleanB);
 }
 
 function sortSelectedTagChips(selectedContainer) {
@@ -269,6 +282,15 @@ function injectSelectedTagCSS() {
             filter: brightness(1.0);
             box-shadow: 0 2px 6px rgba(0,0,0,0.22);
         }
+
+        .exh-selected-tag--excluded {
+            border: 1.5px dashed #ef4444 !important;
+            box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35);
+        }
+
+        .exh-selected-tag--excluded::before {
+            box-shadow: inset 0 0 0 1.5px #ef4444;
+        }
     `;
     document.head.appendChild(style);
 }
@@ -280,7 +302,7 @@ function getFSearchInput() {
 function parseSearchTerms(value) {
     const v = (value || '').trim();
     if (!v) return [];
-    return v.match(/[a-zA-Z0-9_]+:"[^"]+"\$?|"[^"]+"\$?|[^\s"]+\$?/g) || [];
+    return v.match(/-?[a-zA-Z0-9_]+:"[^"]+"\$?|-?"[^"]+"\$?|[^\s"]+\$?/g) || [];
 }
 
 function cssEscapeSafe(v) {
@@ -288,10 +310,18 @@ function cssEscapeSafe(v) {
     return String(v).replace(/["\\]/g, '\\$&');
 }
 
-// 將 f_search 的 token 轉回 tagKey（例如 language:"chinese$" -> language:chinese）
+/**
+ * 將 f_search 的單一搜尋條件轉回正規 tagKey（支援反向排除前綴 '-'，例如 -female:"ntr$" -> -female:ntr）
+ * @param {string} term - 搜尋框中的單一詞彙
+ * @returns {string|null}
+ */
 function termToTagKey(term) {
     if (!term) return null;
     let t = term.trim();
+    const isExcluded = t.startsWith('-');
+    if (isExcluded) {
+        t = t.slice(1).trim();
+    }
 
     // 分離 type 與 value
     const colonIndex = t.indexOf(':');
@@ -315,7 +345,8 @@ function termToTagKey(term) {
     value = value.replace(/"/g, '').trim();
 
     if (!value) return null;
-    return type ? `${type}:${value}` : value;
+    const baseKey = type ? `${type}:${value}` : value;
+    return isExcluded ? `-${baseKey}` : baseKey;
 }
 
 function ensureSelectedTagsContainer() {
@@ -349,27 +380,42 @@ function applyTagColorsFromSource(sourceEl, targetEl) {
 }
 
 /**
- * 建立並插入已選取標籤的拼圖元素
+ * 建立並插入已選取標籤的拼圖元素（支援一般加入與反向排除模式）
  * @param {string} tagKey - 原始標籤鍵值
  * @param {string} displayText - 顯示文字
  * @param {HTMLElement|null} sourceEl - 來源標籤 DOM 元素（可選）
+ * @param {boolean} [isExcluded=false] - 是否為反向排除標籤 (-tag)
  */
-function createAndAppendSelectedChip(tagKey, displayText, sourceEl = null) {
+function createAndAppendSelectedChip(tagKey, displayText, sourceEl = null, isExcluded = false) {
     const selectedContainer = ensureSelectedTagsContainer();
     if (!selectedContainer || !tagKey) return;
 
-    const normKey = normalizeTag(tagKey);
+    const baseTagKey = tagKey.replace(/^-/, '');
+    const effectiveKey = isExcluded ? `-${baseTagKey}` : baseTagKey;
+    const normKey = normalizeTag(effectiveKey);
+    const oppositeKey = isExcluded ? baseTagKey : `-${baseTagKey}`;
+    const oppositeNormKey = normalizeTag(oppositeKey);
+
+    // 若同一標籤已以相反模式存在，先移除舊拼圖再切換至新模式
+    if (selectedSearchTags.has(oppositeNormKey)) {
+        selectedSearchTags.delete(oppositeNormKey);
+        const oldChip = selectedContainer.querySelector(`[data-tag="${cssEscapeSafe(oppositeKey)}"]`);
+        if (oldChip) oldChip.remove();
+    }
+
     if (
-        selectedContainer.querySelector(`[data-tag="${cssEscapeSafe(tagKey)}"]`) ||
+        selectedContainer.querySelector(`[data-tag="${cssEscapeSafe(effectiveKey)}"]`) ||
         selectedSearchTags.has(normKey)
     ) {
         return;
     }
 
     const chip = document.createElement('span');
-    chip.className = `exh-selected-tag ${getTagColorClass(tagKey)}`;
-    chip.dataset.tag = tagKey;
-    chip.textContent = displayText || tagKey;
+    chip.className = `exh-selected-tag ${getTagColorClass(baseTagKey)}${isExcluded ? ' exh-selected-tag--excluded' : ''}`;
+    chip.dataset.tag = effectiveKey;
+    chip.dataset.excluded = String(Boolean(isExcluded));
+    const baseLabel = displayText || baseTagKey;
+    chip.textContent = isExcluded ? `🚫 ${baseLabel}` : baseLabel;
 
     if (sourceEl) {
         applyTagColorsFromSource(sourceEl, chip);
@@ -381,7 +427,7 @@ function createAndAppendSelectedChip(tagKey, displayText, sourceEl = null) {
         ev.stopPropagation();
         selectedSearchTags.delete(normKey);
         chip.remove();
-        removeTagFromFSearch(tagKey);
+        removeTagFromFSearch(effectiveKey);
         sortSelectedTagChips(selectedContainer);
     });
 
@@ -389,7 +435,7 @@ function createAndAppendSelectedChip(tagKey, displayText, sourceEl = null) {
     sortSelectedTagChips(selectedContainer);
 }
 
-// 依 f_search 還原拼圖（只還原「已儲存標籤」中存在的 tag）
+// 依 f_search 還原拼圖（只還原「已儲存標籤」中存在的 tag，並支援反向排除標籤）
 function restoreSelectedChipsFromFSearch(savedTags) {
     const input = getFSearchInput();
     if (!input) return;
@@ -403,8 +449,10 @@ function restoreSelectedChipsFromFSearch(savedTags) {
         const key = termToTagKey(term);
         if (!key) continue;
 
-        const normKey = normalizeTag(key);
-        const savedTagObj = savedMap.get(normKey);
+        const isExcluded = key.startsWith('-');
+        const baseKey = isExcluded ? key.slice(1) : key;
+        const normBaseKey = normalizeTag(baseKey);
+        const savedTagObj = savedMap.get(normBaseKey);
         if (!savedTagObj) continue; // 只顯示「已儲存」的
 
         const source = document.querySelector(
@@ -414,7 +462,8 @@ function restoreSelectedChipsFromFSearch(savedTags) {
         createAndAppendSelectedChip(
             savedTagObj.original,
             source ? source.textContent : savedTagObj.display,
-            source
+            source,
+            isExcluded
         );
     }
 }
@@ -428,30 +477,44 @@ function setFSearchValue(terms) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function addTagToFSearch(tagText) {
+/**
+ * 將指定標籤加入搜尋欄 f_search（支援一般與反向排除 -tag$ 模式）
+ * @param {string} tagText - 原始標籤文字
+ * @param {boolean} [isExcluded=false] - 是否以反向排除模式加入
+ */
+function addTagToFSearch(tagText, isExcluded = false) {
     const input = getFSearchInput();
     if (!input || !tagText) return;
 
+    const baseTagText = tagText.replace(/^-/, '').trim();
+    const targetTagWithSign = isExcluded ? `-${baseTagText}` : baseTagText;
+    const oppositeTagWithSign = isExcluded ? baseTagText : `-${baseTagText}`;
+
     const currentSearchValue = input.value.trim();
-    const normalizedTagToAdd = normalizeTag(tagText);
+    const normalizedTagToAdd = normalizeTag(targetTagWithSign);
+    const normalizedOpposite = normalizeTag(oppositeTagWithSign);
     const searchTerms = parseSearchTerms(currentSearchValue);
 
     const exists = searchTerms.some(term => normalizeTag(term) === normalizedTagToAdd);
     if (exists) return;
 
-    const colonIndex = tagText.indexOf(':');
-    const type = colonIndex > -1 ? tagText.substring(0, colonIndex).trim() : null;
-    const value = colonIndex > -1 ? tagText.substring(colonIndex + 1).trim() : tagText.trim();
+    // 移除同一標籤相反模式的舊條件，避免搜尋欄同時出現 tag$ 與 -tag$
+    const cleanedTerms = searchTerms.filter(term => normalizeTag(term) !== normalizedOpposite);
+
+    const colonIndex = baseTagText.indexOf(':');
+    const type = colonIndex > -1 ? baseTagText.substring(0, colonIndex).trim() : null;
+    const value = colonIndex > -1 ? baseTagText.substring(colonIndex + 1).trim() : baseTagText.trim();
+    const prefix = isExcluded ? '-' : '';
 
     let searchTermToAdd;
     if (/\s/.test(value)) {
         // $ 必須在引號內
-        searchTermToAdd = type ? `${type}:"${value}$"` : `"${value}$"`;
+        searchTermToAdd = type ? `${prefix}${type}:"${value}$"` : `${prefix}"${value}$"`;
     } else {
-        searchTermToAdd = type ? `${type}:${value}$` : `${value}$`;
+        searchTermToAdd = type ? `${prefix}${type}:${value}$` : `${prefix}${value}$`;
     }
 
-    const nextTerms = currentSearchValue ? [...searchTerms, searchTermToAdd] : [searchTermToAdd];
+    const nextTerms = cleanedTerms.length > 0 ? [...cleanedTerms, searchTermToAdd] : [searchTermToAdd];
     setFSearchValue(nextTerms);
 }
 
@@ -474,8 +537,11 @@ async function createUI() {
 
     const { messages } = await browser.runtime.sendMessage({
         type: 'get_i18n_messages',
-        keys: ['toggleSavedTags', 'filterByCategory', 'filterShowAll', 'searchTagsPlaceholder']
+        keys: ['toggleSavedTags', 'filterByCategory', 'filterShowAll', 'searchTagsPlaceholder', 'searchExcludeTagHint']
     });
+    if (messages?.searchExcludeTagHint) {
+        searchExcludeHintText = messages.searchExcludeTagHint;
+    }
 
     const { tags } = await browser.runtime.sendMessage({ type: 'get_saved_tags' });
     if (!tags || tags.length === 0) return;
@@ -565,6 +631,10 @@ async function createUI() {
     restoreSelectedChipsFromFSearch(tags);
 }
 
+/**
+ * 處理搜尋增強器標籤的左鍵（加入）或 Alt+左鍵／右鍵（反向排除）點擊事件
+ * @param {MouseEvent} e - 滑鼠事件物件
+ */
 function handleSearchTagClick(e) {
     const tagEl = e.target.closest('.exh-search-tag');
     if (!tagEl) return;
@@ -572,8 +642,13 @@ function handleSearchTagClick(e) {
     const tagKey = tagEl.dataset.tag;
     if (!tagKey) return;
 
-    addTagToFSearch(tagKey);
-    createAndAppendSelectedChip(tagKey, tagEl.textContent, tagEl);
+    const isExcluded = e.type === 'contextmenu' || e.altKey === true;
+    if (isExcluded) {
+        e.preventDefault();
+    }
+
+    addTagToFSearch(tagKey, isExcluded);
+    createAndAppendSelectedChip(tagKey, tagEl.textContent, tagEl, isExcluded);
 }
 
 export function initSearchEnhancer() {
@@ -587,6 +662,7 @@ export function initSearchEnhancer() {
     createUI();
     if (!hasBoundSearchEnhancerClick) {
         document.addEventListener('click', handleSearchTagClick);
+        document.addEventListener('contextmenu', handleSearchTagClick);
         hasBoundSearchEnhancerClick = true;
     }
 }

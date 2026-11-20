@@ -94,6 +94,78 @@ async function injectContinueReadingBanner(galleryId, detectedTotalPages) {
     }
 }
 
+/**
+ * 在畫廊詳細頁面注入本地收藏切換按鈕（⭐ 收藏畫廊 / ★ 已收藏）
+ * @param {object} galleryInfo - 畫廊資訊 ({ galleryId, url, title, thumbnailSrc, language, totalPages })
+ */
+async function injectFavoriteGalleryButton(galleryInfo) {
+    if (!galleryInfo || document.getElementById('exh-fav-gallery-btn')) return;
+
+    const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
+    if (!targetContainer) return;
+
+    try {
+        const [savedRes, i18n] = await Promise.all([
+            browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] })),
+            getI18nMessages(['favGalleryAdd', 'favGalleryAdded'])
+        ]);
+        if (document.getElementById('exh-fav-gallery-btn')) return;
+
+        const galleries = savedRes?.galleries || [];
+        let isFavorited = galleries.some(g =>
+            (galleryInfo.galleryId && String(g.galleryId) === String(galleryInfo.galleryId)) ||
+            (galleryInfo.url && g.url === galleryInfo.url)
+        );
+
+        const btn = document.createElement('button');
+        btn.id = 'exh-fav-gallery-btn';
+        btn.type = 'button';
+
+        /**
+         * 更新收藏按鈕的文字與外觀樣式
+         * @param {boolean} favorited - 是否已收藏
+         */
+        const applyBtnState = (favorited) => {
+            btn.textContent = favorited
+                ? (i18n.favGalleryAdded || '★ 已收藏')
+                : (i18n.favGalleryAdd || '⭐ 收藏畫廊');
+            Object.assign(btn.style, {
+                marginTop: '8px',
+                marginRight: '8px',
+                padding: '5px 12px',
+                borderRadius: '6px',
+                fontSize: '13px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: favorited ? 'rgba(255, 215, 0, 0.18)' : 'rgba(255, 255, 255, 0.08)',
+                color: favorited ? '#ffd700' : '#eee',
+                border: favorited ? '1px solid #ffd700' : '1px solid rgba(255, 255, 255, 0.3)',
+            });
+        };
+
+        applyBtnState(isFavorited);
+
+        btn.addEventListener('click', async () => {
+            const res = await browser.runtime.sendMessage({
+                type: 'toggle_saved_gallery',
+                item: galleryInfo
+            }).catch(() => null);
+            if (res && typeof res.saved === 'boolean') {
+                isFavorited = res.saved;
+                applyBtnState(isFavorited);
+            }
+        });
+
+        targetContainer.appendChild(btn);
+    } catch (e) {
+        console.warn('[ExH] 注入收藏畫廊按鈕失敗:', e);
+    }
+}
+
 function performRecordHistory(titleEl, thumbnailSrc, language) {
     if (hasRecorded) {
         return; // 如果已經紀錄過，就直接返回
@@ -120,6 +192,15 @@ function performRecordHistory(titleEl, thumbnailSrc, language) {
         };
         browser.runtime.sendMessage({ type: 'add_to_history', item: historyItem });
         console.log(`[ExH] 已成功紀錄歷史: ${historyItem.title} (${language || '無語言標籤'})`);
+
+        injectFavoriteGalleryButton({
+            galleryId,
+            url: cleanUrl.href,
+            title: titleEl.textContent,
+            thumbnailSrc,
+            language,
+            totalPages: totalPages || 0,
+        });
 
         if (galleryId) {
             injectContinueReadingBanner(galleryId, totalPages);

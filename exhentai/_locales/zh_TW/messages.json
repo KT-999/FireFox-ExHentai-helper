@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ 登出失敗！"
+  },
+  "enableWheelFlip": {
+    "message": "滑鼠滾輪翻頁 (翻頁模式)："
+  },
+  "doublePageAutoSpread": {
+    "message": "橫向跨頁圖自動單頁顯示："
+  },
+  "favGalleryAdd": {
+    "message": "⭐ 收藏畫廊"
+  },
+  "favGalleryAdded": {
+    "message": "★ 已收藏"
+  },
+  "historySubtabRecent": {
+    "message": "最近瀏覽"
+  },
+  "historySubtabFavorites": {
+    "message": "★ 收藏畫廊"
+  },
+  "historySubtabInProgress": {
+    "message": "續讀中"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "搜尋畫廊標題或語言..."
+  },
+  "gridHideCompleted": {
+    "message": "隱藏已讀完畫廊"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ 自動翻頁"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}s"
+  },
+  "searchExcludeTagHint": {
+    "message": "左鍵：加入搜尋 | Alt+左鍵：排除此標籤 (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "圖片全畫面縮放 (超出縮小/小於放大)："
+  },
+  "keyFullScreen": {
+    "message": "圖片全畫面縮放"
+  },
+  "keyZoomIn": {
+    "message": "放大圖片比例"
+  },
+  "keyZoomOut": {
+    "message": "縮小圖片比例"
+  },
+  "keyZoomReset": {
+    "message": "重設縮放比例"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ 全畫面:開"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ 全畫面"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "切換圖片全畫面（超出縮小／小於放大）({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "放大圖片比例 ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "縮小圖片比例 ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "重設圖片縮放比例 ({key})"
   }
 }

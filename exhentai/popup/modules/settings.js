@@ -15,10 +15,16 @@ const toggleReaderModeSettings = (mode) => {
         fitRow.style.display = isCustomReader ? 'flex' : 'none';
     }
 
+    const fullScreenRow = document.getElementById('full-screen-image')?.parentElement;
+    if (fullScreenRow) {
+        fullScreenRow.style.display = isCustomReader ? 'flex' : 'none';
+    }
+
     const horizontalSettings = [
         document.getElementById('preload-count')?.parentElement,
         document.getElementById('hide-preview-bar')?.parentElement,
         document.getElementById('double-page-mode')?.parentElement,
+        document.getElementById('enable-wheel-flip')?.parentElement,
         document.getElementById('reverse-reading-direction')?.parentElement,
     ].filter(Boolean);
 
@@ -29,6 +35,11 @@ const toggleReaderModeSettings = (mode) => {
     const coverSingleSetting = document.getElementById('double-page-cover-setting');
     if (coverSingleSetting) {
         coverSingleSetting.style.display = (isHorizontal && isDoublePage) ? 'flex' : 'none';
+    }
+
+    const autoSpreadSetting = document.getElementById('double-page-auto-spread')?.parentElement;
+    if (autoSpreadSetting) {
+        autoSpreadSetting.style.display = (isHorizontal && isDoublePage) ? 'flex' : 'none';
     }
 };
 
@@ -107,9 +118,12 @@ const loadSettings = async () => {
         cacheSize: 50,
         maxHistoryCount: 200,
         fitToWindow: true,
+        fullScreenImage: false,
         hidePreviewBar: false,
         doublePageMode: false,
         doublePageCoverSingle: true,
+        doublePageAutoSpread: true,
+        enableWheelFlip: true,
         reverseReadingDirection: false,
         themeMode: 'system',
         uiLanguage: 'auto'

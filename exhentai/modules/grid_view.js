@@ -16,10 +16,12 @@ let nextPageUrl = null;
 let intersectionObserver = null;
 const translationMap = new Map();
 const savedTagSet = new Set();
+const savedGalleryIdsSet = new Set();
 const readingProgressMap = new Map();
 let currentLoadedPageNumber = 1;
 let hasInitializedGridView = false;
 let isGridViewActive = false;
+let hasBoundScrollListener = false;
 
 function buildGridViewCSS(columns) {
     const colCount = columns || window.scriptSettings.gridColumns || 5;
@@ -78,6 +80,41 @@ function buildGridViewCSS(columns) {
         .exh-grid-progress-badge.exh-completed {
             color: #67c23a;
             border-color: rgba(103, 194, 58, 0.5);
+        }
+        .exh-grid-fav-btn {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(20, 20, 20, 0.7);
+            color: #ddd;
+            font-size: 15px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 3;
+            opacity: 0.35;
+            transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+            padding: 0;
+        }
+        .exh-grid-item:hover .exh-grid-fav-btn {
+            opacity: 0.95;
+        }
+        .exh-grid-fav-btn:hover {
+            transform: scale(1.12);
+            background: rgba(30, 30, 30, 0.92);
+        }
+        .exh-grid-fav-btn.is-favorited {
+            opacity: 1;
+            color: #ffd700;
+            border-color: #ffd700;
+            background: rgba(60, 48, 12, 0.9);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
         }
         .exh-grid-info {
             padding: 10px;
@@ -211,6 +248,61 @@ function buildGridViewCSS(columns) {
             font-size: 16px;
             color: #888;
         }
+        .exh-grid-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            background: rgba(45, 45, 45, 0.85);
+            border: 1px solid #555;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 13px;
+        }
+        .exh-grid-toolbar label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .exh-grid-toolbar input[type="checkbox"] {
+            cursor: pointer;
+            width: 15px;
+            height: 15px;
+        }
+        .exh-grid-item.exh-grid-item-hidden {
+            display: none !important;
+        }
+        #exh-back-to-top-btn {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(30, 30, 30, 0.9);
+            color: #fff;
+            font-size: 20px;
+            font-weight: bold;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 9999;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+        #exh-back-to-top-btn.visible {
+            display: flex;
+        }
+        #exh-back-to-top-btn:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
     `;
 }
 
@@ -297,22 +389,74 @@ function createGridItemFromRow(row) {
         const galleryId = gidMatch ? gidMatch[1] : null;
         if (galleryId && readingProgressMap.has(galleryId)) {
             const prog = readingProgressMap.get(galleryId);
-            if (prog && prog.lastReadPage) {
+            const lastRead = prog?.lastReadPage ?? prog?.currentPage;
+            if (prog && lastRead) {
                 const badge = document.createElement('div');
                 badge.className = 'exh-grid-progress-badge';
-                if (prog.totalPages > 0 && prog.lastReadPage >= prog.totalPages) {
+                if (prog.totalPages > 0 && lastRead >= prog.totalPages) {
                     badge.classList.add('exh-completed');
                     badge.textContent = i18n.readCompletedBadge
                         ? i18n.readCompletedBadge.replace('{total}', prog.totalPages)
                         : `✓ 已讀 (${prog.totalPages}p)`;
                 } else {
                     badge.textContent = prog.totalPages
-                        ? `📖 ${prog.lastReadPage}/${prog.totalPages}`
-                        : `📖 P.${prog.lastReadPage}`;
+                        ? `📖 ${lastRead}/${prog.totalPages}`
+                        : `📖 P.${lastRead}`;
                 }
                 thumbnailLink.appendChild(badge);
             }
         }
+
+        // 於縮圖左上角加入本地收藏星號切換按鈕
+        const favBtn = document.createElement('button');
+        favBtn.type = 'button';
+        favBtn.className = 'exh-grid-fav-btn';
+        const isInitiallyFavorited = Boolean(galleryId && savedGalleryIdsSet.has(String(galleryId)));
+        favBtn.classList.toggle('is-favorited', isInitiallyFavorited);
+        favBtn.textContent = isInitiallyFavorited ? '★' : '☆';
+        favBtn.title = isInitiallyFavorited
+            ? (i18n.favGalleryAdded || '★ 已收藏')
+            : (i18n.favGalleryAdd || '⭐ 收藏畫廊');
+
+        const parsedTotalPages = parseInt(pagesText.replace(/\D/g, ''), 10) || 0;
+        let cleanGalleryHref = linkA.href;
+        try {
+            const parsedUrl = new URL(linkA.href);
+            parsedUrl.search = '';
+            parsedUrl.hash = '';
+            cleanGalleryHref = parsedUrl.href;
+        } catch (_) {}
+
+        favBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const res = await browser.runtime.sendMessage({
+                type: 'toggle_saved_gallery',
+                item: {
+                    galleryId,
+                    url: cleanGalleryHref,
+                    title: titleDiv.textContent,
+                    thumbnailSrc: imgSrc,
+                    language: langText || null,
+                    totalPages: parsedTotalPages,
+                }
+            }).catch(() => null);
+            if (res && typeof res.saved === 'boolean') {
+                favBtn.classList.toggle('is-favorited', res.saved);
+                favBtn.textContent = res.saved ? '★' : '☆';
+                favBtn.title = res.saved
+                    ? (i18n.favGalleryAdded || '★ 已收藏')
+                    : (i18n.favGalleryAdd || '⭐ 收藏畫廊');
+                if (galleryId) {
+                    if (res.saved) {
+                        savedGalleryIdsSet.add(String(galleryId));
+                    } else {
+                        savedGalleryIdsSet.delete(String(galleryId));
+                    }
+                }
+            }
+        });
+        thumbnailLink.appendChild(favBtn);
 
         gridItem.appendChild(thumbnailLink);
 
@@ -440,6 +584,9 @@ async function loadNextPage() {
             }
         });
 
+        applyHideCompletedFilter();
+        updateBackToTopVisibility();
+
         const pagination = doc.querySelector('.ptb, .ptt, .searchnav');
         const nextLink = pagination ? Array.from(pagination.querySelectorAll('a')).find(a => a.textContent.trim() === 'Next >') : null;
 
@@ -488,6 +635,82 @@ function setupInfiniteScroll() {
 }
 
 /**
+ * 依據 hideCompletedInGrid 設定，隱藏或顯示網格視圖中已讀完的畫廊卡片
+ */
+function applyHideCompletedFilter() {
+    const shouldHide = Boolean(window.scriptSettings.hideCompletedInGrid);
+    const gridItems = document.querySelectorAll('.exh-grid-view .exh-grid-item');
+    gridItems.forEach(item => {
+        const isCompleted = Boolean(item.querySelector('.exh-completed'));
+        item.classList.toggle('exh-grid-item-hidden', shouldHide && isCompleted);
+    });
+}
+
+/**
+ * 建立網格視圖頂部快捷工具列（含「隱藏已讀完畫廊」切換開關）
+ * @returns {HTMLDivElement}
+ */
+function createGridToolbar() {
+    const existingToolbar = document.querySelector('.exh-grid-toolbar');
+    if (existingToolbar) existingToolbar.remove();
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'exh-grid-toolbar';
+
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.id = 'exh-grid-hide-completed';
+    checkbox.checked = Boolean(window.scriptSettings.hideCompletedInGrid);
+
+    checkbox.addEventListener('change', async () => {
+        window.scriptSettings.hideCompletedInGrid = checkbox.checked;
+        await browser.storage.local.set({ hideCompletedInGrid: checkbox.checked }).catch(() => {});
+        applyHideCompletedFilter();
+    });
+
+    const labelText = document.createElement('span');
+    labelText.textContent = i18n.gridHideCompleted || '隱藏已讀完畫廊';
+
+    label.appendChild(checkbox);
+    label.appendChild(labelText);
+    toolbar.appendChild(label);
+    return toolbar;
+}
+
+/**
+ * 依據目前捲動位置與已載入頁數，更新「返回頂部」浮動按鈕的可見狀態
+ */
+function updateBackToTopVisibility() {
+    const btn = document.getElementById('exh-back-to-top-btn');
+    if (!btn) return;
+    const shouldShow = currentLoadedPageNumber > 2 || window.scrollY > 800;
+    btn.classList.toggle('visible', shouldShow);
+}
+
+/**
+ * 建立並綁定網格視圖右下角「↑ 返回頂部」浮動按鈕
+ */
+function setupBackToTopButton() {
+    if (!document.getElementById('exh-back-to-top-btn')) {
+        const btn = document.createElement('button');
+        btn.id = 'exh-back-to-top-btn';
+        btn.type = 'button';
+        btn.textContent = '↑';
+        btn.title = 'Back to Top';
+        btn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        document.body.appendChild(btn);
+    }
+    if (!hasBoundScrollListener) {
+        window.addEventListener('scroll', updateBackToTopVisibility, { passive: true });
+        hasBoundScrollListener = true;
+    }
+    updateBackToTopVisibility();
+}
+
+/**
  * 取得底部分頁列元素（保留頂部分頁列方便跳頁）
  * @returns {HTMLElement|null}
  */
@@ -510,12 +733,14 @@ async function transformToGridView() {
 
     translationMap.clear();
     savedTagSet.clear();
+    savedGalleryIdsSet.clear();
     readingProgressMap.clear();
     currentLoadedPageNumber = 1;
 
-    const [savedTagsRes, progressRes] = await Promise.all([
+    const [savedTagsRes, progressRes, savedGalleriesRes] = await Promise.all([
         browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
-        browser.runtime.sendMessage({ type: 'get_reading_progress' }).catch(() => ({ progressMap: {} }))
+        browser.runtime.sendMessage({ type: 'get_reading_progress' }).catch(() => ({ progressMap: {} })),
+        browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] }))
     ]);
 
     const savedTags = savedTagsRes?.tags || [];
@@ -529,6 +754,12 @@ async function transformToGridView() {
     const progressObj = progressRes?.progressMap || {};
     for (const [gid, prog] of Object.entries(progressObj)) {
         readingProgressMap.set(gid, prog);
+    }
+
+    const savedGalleries = savedGalleriesRes?.galleries || [];
+    for (const g of savedGalleries) {
+        const gid = g.galleryId ? String(g.galleryId) : (g.url?.match(/\/g\/(\d+)\//)?.[1] || null);
+        if (gid) savedGalleryIdsSet.add(gid);
     }
 
     const gridContainer = document.createElement('div');
@@ -556,9 +787,13 @@ async function transformToGridView() {
         bottomPagenator.style.display = 'none';
     }
 
+    const toolbar = createGridToolbar();
+    originalTable.parentElement.insertBefore(toolbar, originalTable);
     originalTable.parentElement.insertBefore(gridContainer, originalTable);
 
+    applyHideCompletedFilter();
     setupInfiniteScroll();
+    setupBackToTopButton();
     isGridViewActive = true;
 }
 
@@ -586,8 +821,10 @@ export async function enableGridView() {
 
 export function disableGridView() {
     if (!isGridViewActive) return;
+    const toolbar = document.querySelector('.exh-grid-toolbar');
     const gridContainer = document.querySelector('.exh-grid-view');
     const loader = document.getElementById('exh-grid-loader');
+    const backToTopBtn = document.getElementById('exh-back-to-top-btn');
     const originalTable = document.querySelector('.itg');
     const bottomPagenator = getBottomPaginator();
 
@@ -595,11 +832,17 @@ export function disableGridView() {
         intersectionObserver.disconnect();
         intersectionObserver = null;
     }
+    if (hasBoundScrollListener) {
+        window.removeEventListener('scroll', updateBackToTopVisibility);
+        hasBoundScrollListener = false;
+    }
     nextPageUrl = null;
     isLoadingNextPage = false;
 
+    if (toolbar) toolbar.remove();
     if (gridContainer) gridContainer.remove();
     if (loader) loader.remove();
+    if (backToTopBtn) backToTopBtn.remove();
     if (originalTable) {
         originalTable.style.display = originalTable.dataset.exhGridOriginalDisplay || '';
         delete originalTable.dataset.exhGridOriginalDisplay;

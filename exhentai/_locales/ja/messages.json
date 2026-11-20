@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ ログアウトに失敗しました！"
+  },
+  "enableWheelFlip": {
+    "message": "マウスホイールでページ送り (横開き)："
+  },
+  "doublePageAutoSpread": {
+    "message": "横長見開き画像を自動で単ページ表示："
+  },
+  "favGalleryAdd": {
+    "message": "⭐ お気に入りに追加"
+  },
+  "favGalleryAdded": {
+    "message": "★ お気に入り済み"
+  },
+  "historySubtabRecent": {
+    "message": "最近の履歴"
+  },
+  "historySubtabFavorites": {
+    "message": "★ お気に入り"
+  },
+  "historySubtabInProgress": {
+    "message": "読書中"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "タイトルまたは言語を検索..."
+  },
+  "gridHideCompleted": {
+    "message": "既読ギャラリーを非表示"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ 自動送り"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}秒"
+  },
+  "searchExcludeTagHint": {
+    "message": "左クリック：検索に追加 | Alt+クリック：除外 (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "画像フルスクリーン拡縮 (縮小・拡大フィット)："
+  },
+  "keyFullScreen": {
+    "message": "画像フルスクリーン切替"
+  },
+  "keyZoomIn": {
+    "message": "画像を拡大"
+  },
+  "keyZoomOut": {
+    "message": "画像を縮小"
+  },
+  "keyZoomReset": {
+    "message": "拡大率をリセット"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ 全画面:ON"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ 全画面"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "画像の全画面フィット切替（縮小／拡大）({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "画像を拡大 ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "画像を縮小 ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "拡大率をリセット ({key})"
   }
 }

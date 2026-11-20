@@ -7,10 +7,27 @@ const defaultKeys = {
     keyPrev: 'a',
     keyNext: 'd',
     keyFit: 's',
+    keyFullScreen: 'f',
+    keyZoomIn: '=',
+    keyZoomOut: '-',
+    keyZoomReset: '0',
     keyHide: 'q',
     keyExit: 'e',
     keyClear: 'w',
 };
+
+const KEY_BUTTON_BINDINGS = [
+    { btnId: 'key-btn-prev', settingKey: 'keyPrev' },
+    { btnId: 'key-btn-next', settingKey: 'keyNext' },
+    { btnId: 'key-btn-fit', settingKey: 'keyFit' },
+    { btnId: 'key-btn-fullscreen', settingKey: 'keyFullScreen' },
+    { btnId: 'key-btn-zoom-in', settingKey: 'keyZoomIn' },
+    { btnId: 'key-btn-zoom-out', settingKey: 'keyZoomOut' },
+    { btnId: 'key-btn-zoom-reset', settingKey: 'keyZoomReset' },
+    { btnId: 'key-btn-hide', settingKey: 'keyHide' },
+    { btnId: 'key-btn-exit', settingKey: 'keyExit' },
+    { btnId: 'key-btn-clear', settingKey: 'keyClear' },
+];
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
     browser.storage.local.get({ themeMode: 'system' }).then(result => {
@@ -27,14 +44,11 @@ function formatKeyForDisplay(key) {
 }
 
 function saveKeySettings() {
-    const settings = {
-        keyPrev: document.getElementById('key-btn-prev').dataset.key || defaultKeys.keyPrev,
-        keyNext: document.getElementById('key-btn-next').dataset.key || defaultKeys.keyNext,
-        keyFit: document.getElementById('key-btn-fit').dataset.key || defaultKeys.keyFit,
-        keyHide: document.getElementById('key-btn-hide').dataset.key || defaultKeys.keyHide,
-        keyExit: document.getElementById('key-btn-exit').dataset.key || defaultKeys.keyExit,
-        keyClear: document.getElementById('key-btn-clear').dataset.key || defaultKeys.keyClear,
-    };
+    const settings = {};
+    KEY_BUTTON_BINDINGS.forEach(({ btnId, settingKey }) => {
+        const btn = document.getElementById(btnId);
+        settings[settingKey] = (btn && btn.dataset.key) ? btn.dataset.key : defaultKeys[settingKey];
+    });
 
     browser.storage.local.set(settings).then(() => {
         const status = document.getElementById('status-message');
@@ -50,10 +64,10 @@ function saveKeySettings() {
 function loadSettings() {
     browser.storage.local.get({ ...defaultKeys, themeMode: 'system' }).then(result => {
         applyTheme(result.themeMode);
-        const keyButtons = [ 'prev', 'next', 'fit', 'hide', 'exit', 'clear' ];
-        keyButtons.forEach(key => {
-            const btn = document.getElementById(`key-btn-${key}`);
-            const storedKey = result[`key${key.charAt(0).toUpperCase() + key.slice(1)}`];
+        KEY_BUTTON_BINDINGS.forEach(({ btnId, settingKey }) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            const storedKey = result[settingKey] || defaultKeys[settingKey];
             btn.dataset.key = storedKey;
             btn.textContent = formatKeyForDisplay(storedKey);
         });

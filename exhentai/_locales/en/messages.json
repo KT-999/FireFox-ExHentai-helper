@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ Logout failed!"
+  },
+  "enableWheelFlip": {
+    "message": "Mouse wheel page flip (Horizontal):"
+  },
+  "doublePageAutoSpread": {
+    "message": "Auto single-page for landscape spreads:"
+  },
+  "favGalleryAdd": {
+    "message": "⭐ Favorite"
+  },
+  "favGalleryAdded": {
+    "message": "★ Favorited"
+  },
+  "historySubtabRecent": {
+    "message": "Recent"
+  },
+  "historySubtabFavorites": {
+    "message": "★ Favorites"
+  },
+  "historySubtabInProgress": {
+    "message": "In Progress"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "Search gallery title or language..."
+  },
+  "gridHideCompleted": {
+    "message": "Hide completed galleries"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ Auto"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}s"
+  },
+  "searchExcludeTagHint": {
+    "message": "Click: Add | Alt+Click: Exclude (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "Full-Screen Image Scale (Shrink/Enlarge to Fit):"
+  },
+  "keyFullScreen": {
+    "message": "Toggle Full-Screen Image"
+  },
+  "keyZoomIn": {
+    "message": "Zoom In Image"
+  },
+  "keyZoomOut": {
+    "message": "Zoom Out Image"
+  },
+  "keyZoomReset": {
+    "message": "Reset Image Zoom"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ Full: On"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ Full"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "Toggle full-screen image scaling (shrink/enlarge to fit) ({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "Zoom in image ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "Zoom out image ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "Reset image zoom ({key})"
   }
 }

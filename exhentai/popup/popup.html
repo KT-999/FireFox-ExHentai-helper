@@ -61,6 +61,10 @@
                         <input type="checkbox" id="fit-to-window" data-setting-key="fitToWindow">
                     </div>
                     <div class="setting">
+                        <label for="full-screen-image" data-i18n="fullScreenImage">圖片全畫面縮放 (超出縮小/小於放大)：</label>
+                        <input type="checkbox" id="full-screen-image" data-setting-key="fullScreenImage">
+                    </div>
+                    <div class="setting">
                         <label for="hide-preview-bar" data-i18n="hidePreviewBar"></label>
                         <input type="checkbox" id="hide-preview-bar" data-setting-key="hidePreviewBar">
                     </div>
@@ -71,6 +75,14 @@
                     <div class="setting" id="double-page-cover-setting">
                         <label for="double-page-cover-single" data-i18n="doublePageCoverSingle">首頁單頁顯示 (封面模式)：</label>
                         <input type="checkbox" id="double-page-cover-single" data-setting-key="doublePageCoverSingle">
+                    </div>
+                    <div class="setting" id="double-page-auto-spread-setting">
+                        <label for="double-page-auto-spread" data-i18n="doublePageAutoSpread">橫向跨頁圖自動單頁顯示：</label>
+                        <input type="checkbox" id="double-page-auto-spread" data-setting-key="doublePageAutoSpread">
+                    </div>
+                    <div class="setting">
+                        <label for="enable-wheel-flip" data-i18n="enableWheelFlip">滑鼠滾輪翻頁 (翻頁模式)：</label>
+                        <input type="checkbox" id="enable-wheel-flip" data-setting-key="enableWheelFlip">
                     </div>
                     <div class="setting">
                         <label for="reverse-reading-direction" data-i18n="reverseReadingDirection">左開/右開閱讀方向：</label>
@@ -122,6 +134,20 @@
                     <h3 data-i18n="historyHeader"></h3>
                     <button id="clear-history-button" class="btn-danger btn-small"
                         data-i18n="clearHistoryButton"></button>
+                </div>
+                <div class="history-controls-container">
+                    <div class="history-subtabs">
+                        <button id="history-subtab-recent" class="btn-small active" data-subtab="recent"
+                            data-i18n="historySubtabRecent">最近瀏覽</button>
+                        <button id="history-subtab-favorites" class="btn-small" data-subtab="favorites"
+                            data-i18n="historySubtabFavorites">★ 收藏畫廊</button>
+                        <button id="history-subtab-unread" class="btn-small" data-subtab="unread"
+                            data-i18n="historySubtabInProgress">續讀中</button>
+                    </div>
+                    <div class="history-search-container">
+                        <input type="search" id="history-search-input"
+                            data-i18n-placeholder="searchHistoryPlaceholder" placeholder="搜尋畫廊標題或語言...">
+                    </div>
                 </div>
                 <div id="history-list"></div>
             </div>

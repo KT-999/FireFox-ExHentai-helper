@@ -11,8 +11,9 @@ desktop.ini
 # 忽略打包的壓縮檔
 *.zip
 
-# 忽略 AI 規則指南檔
+# 忽略 AI 規則指南與內部開發規劃檔
 AI_Rules.md
+NEXT_VERSION_PLAN.md
 
 # 忽略本機自動打包與上架腳本
 publish_amo.py

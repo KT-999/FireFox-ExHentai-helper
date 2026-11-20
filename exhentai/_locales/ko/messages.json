@@ -533,5 +533,74 @@
   },
   "logoutFailed": {
     "message": "❌ 로그아웃 실패!"
+  },
+  "enableWheelFlip": {
+    "message": "마우스 휠 페이지 넘기기 (가로 모드):"
+  },
+  "doublePageAutoSpread": {
+    "message": "가로 넓은 이미지 자동 단일 페이지 표시:"
+  },
+  "favGalleryAdd": {
+    "message": "⭐ 즐겨찾기"
+  },
+  "favGalleryAdded": {
+    "message": "★ 즐겨찾기됨"
+  },
+  "historySubtabRecent": {
+    "message": "최근 기록"
+  },
+  "historySubtabFavorites": {
+    "message": "★ 즐겨찾기"
+  },
+  "historySubtabInProgress": {
+    "message": "읽는 중"
+  },
+  "searchHistoryPlaceholder": {
+    "message": "갤러리 제목 또는 언어 검색..."
+  },
+  "gridHideCompleted": {
+    "message": "다 읽은 갤러리 숨기기"
+  },
+  "readerAutoPlayOff": {
+    "message": "▶ 자동 넘김"
+  },
+  "readerAutoPlayOn": {
+    "message": "⏸ {sec}초"
+  },
+  "searchExcludeTagHint": {
+    "message": "클릭: 검색 추가 | Alt+클릭: 태그 제외 (-tag)"
+  },
+  "fullScreenImage": {
+    "message": "이미지 전체 화면 맞춤 (축소/확대):"
+  },
+  "keyFullScreen": {
+    "message": "이미지 전체 화면 전환"
+  },
+  "keyZoomIn": {
+    "message": "이미지 확대"
+  },
+  "keyZoomOut": {
+    "message": "이미지 축소"
+  },
+  "keyZoomReset": {
+    "message": "확대/축소 초기화"
+  },
+  "readerBtnFullScreenOn": {
+    "message": "⛶ 전체화면:켬"
+  },
+  "readerBtnFullScreenOff": {
+    "message": "⛶ 전체화면"
+  },
+  "readerTitleToggleFullScreen": {
+    "message": "이미지 전체 화면 맞춤 전환 (축소/확대) ({key})"
+  },
+  "readerTitleZoomIn": {
+    "message": "이미지 확대 ({key})"
+  },
+  "readerTitleZoomOut": {
+    "message": "이미지 축소 ({key})"
+  },
+  "readerTitleZoomReset": {
+    "message": "이미지 확대/축소 초기화 ({key})"
   }
 }

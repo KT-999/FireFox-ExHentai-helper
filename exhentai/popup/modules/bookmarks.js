@@ -101,7 +101,10 @@ export const renderSavedTags = async () => {
         if (tag.original !== tag.display) {
             const displayText = document.createElement('span');
             displayText.className = 'tag-display-text';
-            displayText.textContent = `(${tag.display.split(':').slice(1).join(':').trim()})`;
+            const displayLabel = tag.display.includes(':')
+                ? tag.display.split(':').slice(1).join(':').trim()
+                : tag.display.trim();
+            displayText.textContent = `(${displayLabel})`;
             displayWrapper.appendChild(displayText);
         }
         namesWrapper.appendChild(displayWrapper);
@@ -214,13 +217,26 @@ export const renderBlockedTags = async () => {
     blockedTagsListContainer.appendChild(fragment);
 };
 
+/**
+ * 擷取標籤字串中冒號後的純名稱（若無分類前綴則回傳修剪後的原字串）
+ * @param {string} tagStr - 原始或顯示標籤字串
+ * @returns {string}
+ */
+const extractTagValue = (tagStr) => {
+    const colonIdx = tagStr.indexOf(':');
+    return colonIdx > -1 ? tagStr.slice(colonIdx + 1).trim() : tagStr.trim();
+};
+
 const handleEditTag = (editBtn) => {
     const namesWrapper = editBtn.closest('.tag-item').querySelector('.tag-item-names');
     const displayWrapper = namesWrapper.querySelector('.tag-display-wrapper');
     const originalTag = editBtn.dataset.originalTag;
     const currentDisplay = editBtn.dataset.currentDisplay;
 
-    const currentText = (originalTag === currentDisplay) ? '' : currentDisplay.split(':').slice(1).join(':').trim();
+    const defaultTagValue = extractTagValue(originalTag); // 例如 "language:chinese" -> "chinese"
+    const currentText = (originalTag === currentDisplay)
+        ? defaultTagValue
+        : extractTagValue(currentDisplay);
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -232,12 +248,21 @@ const handleEditTag = (editBtn) => {
     input.focus();
     input.select();
 
+    let isHandled = false;
     const saveEdit = async () => {
+        if (isHandled) return;
+        isHandled = true;
+
         const newName = input.value.trim();
         let finalDisplayName = originalTag;
-        if (newName) {
-            const type = originalTag.split(':')[0];
-            finalDisplayName = `${type}: ${newName}`;
+        if (newName && newName !== defaultTagValue) {
+            const colonIdx = originalTag.indexOf(':');
+            if (colonIdx > -1) {
+                const type = originalTag.slice(0, colonIdx);
+                finalDisplayName = `${type}: ${newName}`;
+            } else {
+                finalDisplayName = newName;
+            }
         }
 
         if (finalDisplayName !== currentDisplay) {
@@ -256,6 +281,7 @@ const handleEditTag = (editBtn) => {
             saveEdit();
         }
         if (e.key === 'Escape') {
+            isHandled = true;
             renderSavedTags();
         }
     });

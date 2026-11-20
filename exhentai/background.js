@@ -17,6 +17,8 @@ const BLOCKED_UPLOADERS_KEY = 'blockedUploaders';
 const BLOCKED_TAGS_KEY = 'blockedTags';
 const READING_PROGRESS_KEY = 'readingProgress';
 const MAX_READING_PROGRESS_ITEMS = 500;
+const SAVED_GALLERIES_KEY = 'savedGalleries';
+const MAX_SAVED_GALLERIES = 1000;
 const VALID_UI_LANGUAGES = new Set([
     'auto', 'zh_TW', 'zh_CN', 'en', 'ja', 'ko', 'es', 'de', 'fr', 'pt_BR', 'ru'
 ]);
@@ -560,6 +562,50 @@ async function updateReadingProgress(progress) {
     }
 }
 
+/**
+ * 批次合併匯入的閱讀進度，僅在新增或內容有實際變更時寫入並回傳實際筆數
+ * @param {Record<string, object>} incomingMap - 欲合併的閱讀進度對應表
+ * @returns {Promise<{success: boolean, addedCount: number, updatedCount: number}>}
+ */
+async function batchUpdateReadingProgress(incomingMap) {
+    try {
+        if (!incomingMap || typeof incomingMap !== 'object') {
+            return { success: true, addedCount: 0, updatedCount: 0 };
+        }
+        const data = await browser.storage.local.get({ [READING_PROGRESS_KEY]: {} });
+        const progressMap = data[READING_PROGRESS_KEY] || {};
+        let addedCount = 0;
+        let updatedCount = 0;
+
+        for (const [gid, entry] of Object.entries(incomingMap)) {
+            if (!gid || !entry || typeof entry !== 'object') continue;
+            const existing = progressMap[gid];
+            if (!existing) {
+                progressMap[gid] = entry;
+                addedCount += 1;
+            } else {
+                const isSame =
+                    existing.currentPage === entry.currentPage &&
+                    existing.totalPages === entry.totalPages &&
+                    existing.lastPageUrl === entry.lastPageUrl &&
+                    existing.galleryUrl === entry.galleryUrl;
+                if (!isSame && (!existing.updatedAt || (entry.updatedAt || 0) >= existing.updatedAt)) {
+                    progressMap[gid] = { ...existing, ...entry };
+                    updatedCount += 1;
+                }
+            }
+        }
+
+        if (addedCount > 0 || updatedCount > 0) {
+            await browser.storage.local.set({ [READING_PROGRESS_KEY]: progressMap });
+        }
+        return { success: true, addedCount, updatedCount };
+    } catch (error) {
+        console.error('[BG] 批次匯入閱讀進度時發生錯誤:', error);
+        return { success: false, addedCount: 0, updatedCount: 0 };
+    }
+}
+
 async function getHistory() {
     try {
         const data = await browser.storage.local.get({
@@ -606,6 +652,166 @@ async function deleteHistoryItem(url) {
     } catch (error) {
         console.error(`[BG] 刪除歷史紀錄 (${url}) 時發生錯誤:`, error);
         return { success: false };
+    }
+}
+
+// --- 本地畫廊收藏處理函式 ---
+/**
+ * 取得所有已收藏的畫廊清單，並附加最新的閱讀進度資訊
+ * @returns {Promise<{galleries: Array<object>}>}
+ */
+async function getSavedGalleries() {
+    try {
+        const data = await browser.storage.local.get({
+            [SAVED_GALLERIES_KEY]: [],
+            [READING_PROGRESS_KEY]: {},
+        });
+        const galleries = data[SAVED_GALLERIES_KEY] || [];
+        const progressMap = data[READING_PROGRESS_KEY] || {};
+
+        for (const item of galleries) {
+            const gid = item.galleryId || extractGalleryIdFromUrl(item.url);
+            if (gid && progressMap[gid]) {
+                item.lastReadPage = progressMap[gid].currentPage ?? item.lastReadPage ?? null;
+                item.totalPages = progressMap[gid].totalPages ?? item.totalPages ?? null;
+                item.lastPageUrl = progressMap[gid].lastPageUrl ?? item.lastPageUrl ?? null;
+            }
+        }
+        return { galleries };
+    } catch (error) {
+        console.error('[BG] 讀取收藏畫廊清單時發生錯誤:', error);
+        return { galleries: [] };
+    }
+}
+
+/**
+ * 切換指定畫廊的本地收藏狀態（若已存在則移除，否則加入至清單最前面）
+ * @param {object} item - 畫廊資訊物件 ({ galleryId, url, title, thumbnailSrc, language, totalPages })
+ * @returns {Promise<{saved: boolean, galleries: Array<object>}>}
+ */
+async function toggleSavedGallery(item) {
+    try {
+        if (!item || (!item.galleryId && !item.url)) {
+            return { saved: false, galleries: [] };
+        }
+        const data = await browser.storage.local.get({ [SAVED_GALLERIES_KEY]: [] });
+        let galleries = data[SAVED_GALLERIES_KEY] || [];
+        const targetGid = item.galleryId ? String(item.galleryId) : extractGalleryIdFromUrl(item.url);
+        const targetUrl = item.url || '';
+
+        const matchIndex = galleries.findIndex(g => {
+            const gId = g.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g.url);
+            if (targetGid && gId && targetGid === gId) return true;
+            if (targetUrl && g.url === targetUrl) return true;
+            return false;
+        });
+
+        let saved = false;
+        if (matchIndex > -1) {
+            galleries.splice(matchIndex, 1);
+            saved = false;
+        } else {
+            const newEntry = {
+                galleryId: targetGid || null,
+                url: targetUrl,
+                title: item.title || '',
+                thumbnailSrc: item.thumbnailSrc || '',
+                language: item.language || null,
+                totalPages: Number(item.totalPages) || 0,
+                addedAt: Date.now(),
+            };
+            galleries.unshift(newEntry);
+            if (galleries.length > MAX_SAVED_GALLERIES) {
+                galleries = galleries.slice(0, MAX_SAVED_GALLERIES);
+            }
+            saved = true;
+        }
+
+        await browser.storage.local.set({ [SAVED_GALLERIES_KEY]: galleries });
+        return { saved, galleries };
+    } catch (error) {
+        console.error('[BG] 切換畫廊收藏狀態時發生錯誤:', error);
+        return { saved: false, galleries: [] };
+    }
+}
+
+/**
+ * 依據 galleryId 或 url 移除單一收藏畫廊
+ * @param {string|null} targetGalleryId - 畫廊 ID
+ * @param {string|null} targetUrl - 畫廊網址
+ * @returns {Promise<{success: boolean}>}
+ */
+async function removeSavedGallery(targetGalleryId, targetUrl) {
+    try {
+        const data = await browser.storage.local.get({ [SAVED_GALLERIES_KEY]: [] });
+        let galleries = data[SAVED_GALLERIES_KEY] || [];
+        const normalizedGid = targetGalleryId ? String(targetGalleryId) : extractGalleryIdFromUrl(targetUrl);
+
+        galleries = galleries.filter(g => {
+            const gId = g.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g.url);
+            if (normalizedGid && gId && normalizedGid === gId) return false;
+            if (targetUrl && g.url === targetUrl) return false;
+            return true;
+        });
+
+        await browser.storage.local.set({ [SAVED_GALLERIES_KEY]: galleries });
+        return { success: true };
+    } catch (error) {
+        console.error('[BG] 移除收藏畫廊時發生錯誤:', error);
+        return { success: false };
+    }
+}
+
+/**
+ * 批次合併匯入的收藏畫廊清單並以 galleryId 或 url 去重
+ * @param {Array<object>} galleriesToMerge - 欲合併的收藏畫廊陣列
+ * @returns {Promise<{success: boolean, addedCount: number}>}
+ */
+async function batchUpdateSavedGalleries(galleriesToMerge) {
+    try {
+        if (!Array.isArray(galleriesToMerge) || galleriesToMerge.length === 0) {
+            return { success: true, addedCount: 0 };
+        }
+        const data = await browser.storage.local.get({ [SAVED_GALLERIES_KEY]: [] });
+        let galleries = data[SAVED_GALLERIES_KEY] || [];
+
+        const existingGids = new Set(
+            galleries.map(g => (g.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g.url))).filter(Boolean)
+        );
+        const existingUrls = new Set(galleries.map(g => g.url).filter(Boolean));
+
+        let addedCount = 0;
+        const toPrepend = [];
+
+        for (const item of galleriesToMerge) {
+            if (!item || typeof item !== 'object') continue;
+            const gid = item.galleryId ? String(item.galleryId) : extractGalleryIdFromUrl(item.url);
+            const url = typeof item.url === 'string' ? item.url : '';
+            if (!gid && !url) continue;
+            if ((gid && existingGids.has(gid)) || (url && existingUrls.has(url))) continue;
+
+            if (gid) existingGids.add(gid);
+            if (url) existingUrls.add(url);
+            toPrepend.push({
+                galleryId: gid || null,
+                url,
+                title: item.title || '',
+                thumbnailSrc: item.thumbnailSrc || '',
+                language: item.language || null,
+                totalPages: Number(item.totalPages) || 0,
+                addedAt: item.addedAt || Date.now(),
+            });
+            addedCount += 1;
+        }
+
+        if (addedCount > 0) {
+            galleries = [...toPrepend, ...galleries].slice(0, MAX_SAVED_GALLERIES);
+            await browser.storage.local.set({ [SAVED_GALLERIES_KEY]: galleries });
+        }
+        return { success: true, addedCount };
+    } catch (error) {
+        console.error('[BG] 批次匯入收藏畫廊時發生錯誤:', error);
+        return { success: false, addedCount: 0 };
     }
 }
 
@@ -745,12 +951,8 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
         }
 
         case 'batch_update_reading_progress': {
-            const incoming = message.progressMap || {};
-            const data = await browser.storage.local.get({ [READING_PROGRESS_KEY]: {} });
-            const progressMap = data[READING_PROGRESS_KEY] || {};
-            Object.assign(progressMap, incoming);
-            await browser.storage.local.set({ [READING_PROGRESS_KEY]: progressMap });
-            return { success: true };
+            const incoming = message.progressMapToMerge || message.progressMap || {};
+            return await batchUpdateReadingProgress(incoming);
         }
 
         case 'get_history':
@@ -761,6 +963,18 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
             
         case 'delete_history_item':
             return await deleteHistoryItem(message.url);
+
+        case 'get_saved_galleries':
+            return await getSavedGalleries();
+
+        case 'toggle_saved_gallery':
+            return await toggleSavedGallery(message.item);
+
+        case 'remove_saved_gallery':
+            return await removeSavedGallery(message.galleryId, message.url);
+
+        case 'batch_update_saved_galleries':
+            return await batchUpdateSavedGalleries(message.galleriesToMerge);
 
         case 'get_saved_tags': {
             const tagsData = await browser.storage.local.get({ [SAVED_TAGS_KEY]: [] });
