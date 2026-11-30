@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "Сбросить масштаб ({key})"
+  },
+  "enableClickFlip": {
+    "message": "Клик слева/справа для перелистывания (Горизонтально):"
+  },
+  "readerBrightness": {
+    "message": "Яркость изображения в ридере (%):"
+  },
+  "keyReload": {
+    "message": "Перезагрузить изображение"
+  },
+  "resetHotkeysButton": {
+    "message": "Сбросить по умолчанию"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ Обнаружены дубликаты клавиш: {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "Настроить яркость (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "Скачать текущее изображение"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ Перезагрузить изображение"
+  },
+  "switchToEH": {
+    "message": "⇄ Переключить на E-Hentai"
+  },
+  "switchToExH": {
+    "message": "⇄ Переключить на ExHentai"
+  },
+  "tagQuickFavTitle": {
+    "message": "Добавить тег в избранное"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "Удалить из избранного"
+  },
+  "tagQuickBlockTitle": {
+    "message": "Заблокировать тег"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "Разблокировать тег"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 Сохранить поиск"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "Название и нажмите Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "Удалить шаблон поиска"
+  },
+  "favCategoryFilterLabel": {
+    "message": "Категория:"
+  },
+  "favCategoryUncategorized": {
+    "message": "Без категории"
+  },
+  "editFavMetaTitle": {
+    "message": "Изменить категорию и заметку"
+  },
+  "favCategoryPlaceholder": {
+    "message": "Категория (напр. Прочитать)"
+  },
+  "favNotePlaceholder": {
+    "message": "Заметка (необязательно)"
+  },
+  "ioScopeTags": {
+    "message": "Закладки тегов"
+  },
+  "ioScopeBlocked": {
+    "message": "Чёрные списки"
+  },
+  "ioScopeGalleries": {
+    "message": "Избранные галереи"
+  },
+  "ioScopeProgress": {
+    "message": "Прогресс чтения"
+  },
+  "ioScopeSettings": {
+    "message": "Настройки и шаблоны"
   }
 }

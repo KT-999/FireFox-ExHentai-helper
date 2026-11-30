@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "Zoom zurücksetzen ({key})"
+  },
+  "enableClickFlip": {
+    "message": "Links/Rechts klicken zum Umblättern (Horizontal):"
+  },
+  "readerBrightness": {
+    "message": "Bildhelligkeit im Reader (%):"
+  },
+  "keyReload": {
+    "message": "Bild neu laden"
+  },
+  "resetHotkeysButton": {
+    "message": "Standard wiederherstellen"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ Doppelte Tastenkürzel erkannt: {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "Helligkeit anpassen (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "Aktuelles Bild herunterladen"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ Bild neu laden"
+  },
+  "switchToEH": {
+    "message": "⇄ Zu E-Hentai wechseln"
+  },
+  "switchToExH": {
+    "message": "⇄ Zu ExHentai wechseln"
+  },
+  "tagQuickFavTitle": {
+    "message": "Tag favorisieren"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "Tag aus Favoriten entfernen"
+  },
+  "tagQuickBlockTitle": {
+    "message": "Tag blockieren"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "Tag freigeben"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 Suche speichern"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "Name eingeben & Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "Suchvorlage löschen"
+  },
+  "favCategoryFilterLabel": {
+    "message": "Kategorie:"
+  },
+  "favCategoryUncategorized": {
+    "message": "Unkategorisiert"
+  },
+  "editFavMetaTitle": {
+    "message": "Kategorie & Notiz bearbeiten"
+  },
+  "favCategoryPlaceholder": {
+    "message": "Kategorie (z. B. Merkliste)"
+  },
+  "favNotePlaceholder": {
+    "message": "Notiz (optional)"
+  },
+  "ioScopeTags": {
+    "message": "Tag-Lesezeichen"
+  },
+  "ioScopeBlocked": {
+    "message": "Sperrlisten"
+  },
+  "ioScopeGalleries": {
+    "message": "Favoriten-Galerien"
+  },
+  "ioScopeProgress": {
+    "message": "Lesefortschritt"
+  },
+  "ioScopeSettings": {
+    "message": "Einstellungen & Vorlagen"
   }
 }

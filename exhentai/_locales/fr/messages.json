@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "Réinitialiser le zoom ({key})"
+  },
+  "enableClickFlip": {
+    "message": "Clic gauche/droite pour tourner les pages (Horizontal) :"
+  },
+  "readerBrightness": {
+    "message": "Luminosité des images (%) :"
+  },
+  "keyReload": {
+    "message": "Recharger l'image"
+  },
+  "resetHotkeysButton": {
+    "message": "Réinitialiser"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ Raccourcis en double détectés : {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "Ajuster la luminosité (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "Télécharger l'image actuelle"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ Recharger l'image"
+  },
+  "switchToEH": {
+    "message": "⇄ Passer à E-Hentai"
+  },
+  "switchToExH": {
+    "message": "⇄ Passer à ExHentai"
+  },
+  "tagQuickFavTitle": {
+    "message": "Ajouter ce tag aux favoris"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "Retirer des favoris"
+  },
+  "tagQuickBlockTitle": {
+    "message": "Bloquer ce tag"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "Débloquer ce tag"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 Enregistrer la recherche"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "Nom du préréglage + Entrée..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "Supprimer ce préréglage"
+  },
+  "favCategoryFilterLabel": {
+    "message": "Catégorie :"
+  },
+  "favCategoryUncategorized": {
+    "message": "Non classé"
+  },
+  "editFavMetaTitle": {
+    "message": "Modifier catégorie et note"
+  },
+  "favCategoryPlaceholder": {
+    "message": "Catégorie (ex. À lire)"
+  },
+  "favNotePlaceholder": {
+    "message": "Note (facultatif)"
+  },
+  "ioScopeTags": {
+    "message": "Favoris de tags"
+  },
+  "ioScopeBlocked": {
+    "message": "Listes de blocage"
+  },
+  "ioScopeGalleries": {
+    "message": "Galeries favorites"
+  },
+  "ioScopeProgress": {
+    "message": "Progression de lecture"
+  },
+  "ioScopeSettings": {
+    "message": "Paramètres et préréglages"
   }
 }

@@ -112,6 +112,35 @@ const checkAndSyncStoreAuth = async (storeId) => {
     return hasExhLogin || hasEhLogin;
 };
 
+/**
+ * 若目前作用中分頁為 E-Hentai 或 ExHentai，於頂部登入區塊附加一鍵切換表／裡站按鈕
+ */
+const appendDomainSwitchButtonIfApplicable = async () => {
+    try {
+        const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+        if (!activeTab?.url || !activeTab.id) return;
+        const parsed = new URL(activeTab.url);
+        const isEx = parsed.hostname === 'exhentai.org';
+        const isEh = parsed.hostname === 'e-hentai.org';
+        if (!isEx && !isEh) return;
+        if (document.getElementById('popup-switch-domain-btn')) return;
+
+        const targetHost = isEx ? 'e-hentai.org' : 'exhentai.org';
+        const targetUrl = `https://${targetHost}${parsed.pathname}${parsed.search}${parsed.hash}`;
+
+        const btn = document.createElement('button');
+        btn.id = 'popup-switch-domain-btn';
+        btn.className = 'btn-secondary';
+        btn.style.marginTop = '6px';
+        btn.textContent = isEx ? getMessage('switchToEH') : getMessage('switchToExH');
+        btn.addEventListener('click', () => {
+            browser.tabs.update(activeTab.id, { url: targetUrl });
+            window.close();
+        });
+        authSection.appendChild(btn);
+    } catch (_) {}
+};
+
 const updateAuthUI = (isLoggedIn, statusTextContent) => {
     clearElement(authSection);
     const version = browser.runtime.getManifest().version;
@@ -169,6 +198,8 @@ const updateAuthUI = (isLoggedIn, statusTextContent) => {
         });
         authSection.appendChild(loginButton);
     }
+
+    appendDomainSwitchButtonIfApplicable();
 };
 
 const handleLogout = async () => {

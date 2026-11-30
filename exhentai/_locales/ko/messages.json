@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "이미지 확대/축소 초기화 ({key})"
+  },
+  "enableClickFlip": {
+    "message": "화면 좌우 클릭으로 페이지 넘기기 (가로 모드):"
+  },
+  "readerBrightness": {
+    "message": "리더 이미지 밝기 (%):"
+  },
+  "keyReload": {
+    "message": "이미지 새로고침"
+  },
+  "resetHotkeysButton": {
+    "message": "기본값 복원"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ 중복된 단축키 감지됨: {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "야간 읽기 밝기 조절 (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "현재 페이지 이미지 다운로드"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ 이미지 다시 불러오기"
+  },
+  "switchToEH": {
+    "message": "⇄ E-Hentai로 전환"
+  },
+  "switchToExH": {
+    "message": "⇄ ExHentai로 전환"
+  },
+  "tagQuickFavTitle": {
+    "message": "태그 빠른 즐겨찾기"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "즐겨찾기 해제"
+  },
+  "tagQuickBlockTitle": {
+    "message": "태그 빠른 차단"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "태그 차단 해제"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 현재 검색 저장"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "프리셋 이름 입력 후 Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "검색 프리셋 삭제"
+  },
+  "favCategoryFilterLabel": {
+    "message": "분류:"
+  },
+  "favCategoryUncategorized": {
+    "message": "미분류"
+  },
+  "editFavMetaTitle": {
+    "message": "분류 및 메모 편집"
+  },
+  "favCategoryPlaceholder": {
+    "message": "분류 (예: 나중에 보기)"
+  },
+  "favNotePlaceholder": {
+    "message": "메모 (선택 사항)"
+  },
+  "ioScopeTags": {
+    "message": "태그 북마크"
+  },
+  "ioScopeBlocked": {
+    "message": "차단 목록"
+  },
+  "ioScopeGalleries": {
+    "message": "즐겨찾기 갤러리"
+  },
+  "ioScopeProgress": {
+    "message": "읽기 진행률"
+  },
+  "ioScopeSettings": {
+    "message": "설정 및 검색 프리셋"
   }
 }

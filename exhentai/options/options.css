@@ -120,3 +120,35 @@ button:hover {
     color: white;
     border-color: #c1801c;
 }
+
+.key-input-btn.conflict {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.3);
+    color: #dc3545;
+}
+
+.conflict-warning {
+    margin: 12px 0 0;
+    min-height: 18px;
+    font-size: 12px;
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.options-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.options-actions button {
+    margin-top: 0;
+}
+
+button.btn-secondary {
+    background-color: #6c757d;
+}
+
+button.btn-secondary:hover {
+    background-color: #5a6268;
+}

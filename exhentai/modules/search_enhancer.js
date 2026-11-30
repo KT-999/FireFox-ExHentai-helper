@@ -98,6 +98,60 @@ function injectCSS() {
         .exh-search-tag--mixed { background-color: #312e81; color: #a5b4fc; }
         .exh-search-tag--cosplay { background-color: #134e4a; color: #5eead4; }
         .exh-search-tag--reclass { background-color: #78350f; color: #fcd34d; }
+        .exh-presets-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            width: 100%;
+        }
+        .exh-preset-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            background: rgba(59, 130, 246, 0.18);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #bfdbfe;
+            cursor: pointer;
+        }
+        .exh-preset-chip:hover {
+            background: rgba(59, 130, 246, 0.32);
+            color: #fff;
+        }
+        .exh-preset-delete-btn {
+            background: none;
+            border: none;
+            color: #93c5fd;
+            cursor: pointer;
+            padding: 0 2px;
+            font-size: 12px;
+            line-height: 1;
+        }
+        .exh-preset-delete-btn:hover { color: #f87171; }
+        #exh-save-preset-btn {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ddd;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 2px 8px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+        #exh-save-preset-btn:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+        #exh-preset-name-input {
+            width: 140px;
+            padding: 2px 6px;
+            font-size: 11px;
+            border-radius: 4px;
+            border: 1px solid #3b82f6;
+            background: #2b2b2b;
+            color: #fff;
+            outline: none;
+        }
     `;
     const style = document.createElement('style');
     style.id = styleId;
@@ -531,20 +585,126 @@ function removeTagFromFSearch(tagText) {
     setFSearchValue(nextTerms);
 }
 
+/**
+ * 渲染常用搜尋組合列，支援一鍵套用、新增儲存目前搜尋與刪除組合
+ * @param {HTMLElement} presetsBar - 搜尋組合容器元素
+ * @param {Array<object>} savedTags - 已儲存標籤清單（用於套用後同步拼圖）
+ * @param {object} messages - 多語系文字物件
+ */
+async function renderSearchPresetsBar(presetsBar, savedTags, messages) {
+    while (presetsBar.firstChild) presetsBar.removeChild(presetsBar.firstChild);
+
+    const res = await browser.runtime.sendMessage({ type: 'get_search_presets' }).catch(() => ({ presets: [] }));
+    const presets = res?.presets || [];
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.id = 'exh-save-preset-btn';
+    saveBtn.textContent = messages.saveSearchPresetBtn || '💾 儲存目前搜尋';
+    saveBtn.addEventListener('click', () => {
+        const fSearch = getFSearchInput();
+        const currentQuery = (fSearch?.value || '').trim();
+        if (!currentQuery || presetsBar.querySelector('#exh-preset-name-input')) return;
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.id = 'exh-preset-name-input';
+        nameInput.placeholder = messages.searchPresetNamePlaceholder || '輸入組合名稱並按 Enter...';
+
+        let done = false;
+        const finish = async (shouldSave) => {
+            if (done) return;
+            done = true;
+            const name = nameInput.value.trim();
+            nameInput.remove();
+            if (shouldSave && name) {
+                await browser.runtime.sendMessage({
+                    type: 'save_search_preset',
+                    name,
+                    query: currentQuery
+                }).catch(() => {});
+                await renderSearchPresetsBar(presetsBar, savedTags, messages);
+            }
+        };
+
+        nameInput.addEventListener('keydown', (ev) => {
+            ev.stopPropagation();
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                finish(true);
+            } else if (ev.key === 'Escape') {
+                finish(false);
+            }
+        });
+        nameInput.addEventListener('blur', () => finish(false));
+        saveBtn.insertAdjacentElement('afterend', nameInput);
+        nameInput.focus();
+    });
+    presetsBar.appendChild(saveBtn);
+
+    presets.forEach(preset => {
+        const chip = document.createElement('span');
+        chip.className = 'exh-preset-chip';
+        chip.title = preset.query;
+
+        const label = document.createElement('span');
+        label.textContent = `📌 ${preset.name}`;
+        chip.appendChild(label);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'exh-preset-delete-btn';
+        delBtn.textContent = '×';
+        delBtn.title = messages.deleteSearchPresetTitle || '刪除此搜尋組合';
+        delBtn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            await browser.runtime.sendMessage({ type: 'delete_search_preset', presetId: preset.id }).catch(() => {});
+            await renderSearchPresetsBar(presetsBar, savedTags, messages);
+        });
+        chip.appendChild(delBtn);
+
+        chip.addEventListener('click', () => {
+            const input = getFSearchInput();
+            if (!input) return;
+            input.value = preset.query;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+
+            selectedSearchTags.clear();
+            const selContainer = document.querySelector('.exh-selected-tags');
+            if (selContainer) selContainer.innerHTML = '';
+            restoreSelectedChipsFromFSearch(savedTags);
+        });
+
+        presetsBar.appendChild(chip);
+    });
+}
+
 async function createUI() {
     const searchInput = getFSearchInput();
     if (!searchInput || document.getElementById('exh-tags-bar')) return;
 
     const { messages } = await browser.runtime.sendMessage({
         type: 'get_i18n_messages',
-        keys: ['toggleSavedTags', 'filterByCategory', 'filterShowAll', 'searchTagsPlaceholder', 'searchExcludeTagHint']
+        keys: [
+            'toggleSavedTags', 'filterByCategory', 'filterShowAll',
+            'searchTagsPlaceholder', 'searchExcludeTagHint',
+            'saveSearchPresetBtn', 'searchPresetNamePlaceholder', 'deleteSearchPresetTitle'
+        ]
     });
     if (messages?.searchExcludeTagHint) {
         searchExcludeHintText = messages.searchExcludeTagHint;
     }
 
-    const { tags } = await browser.runtime.sendMessage({ type: 'get_saved_tags' });
-    if (!tags || tags.length === 0) return;
+    const [tagsRes, presetsRes] = await Promise.all([
+        browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
+        browser.runtime.sendMessage({ type: 'get_search_presets' }).catch(() => ({ presets: [] }))
+    ]);
+    const tags = tagsRes?.tags || [];
+    const presets = presetsRes?.presets || [];
+    if (tags.length === 0 && presets.length === 0) {
+        // 即使尚未收藏標籤，仍可建立搜尋增強器以儲存常用搜尋組合
+    }
 
     tags.sort((a, b) => compareTagKeys(a.original, b.original));
 
@@ -622,13 +782,18 @@ async function createUI() {
     header.appendChild(filterContainer);
     header.appendChild(searchContainer);
 
+    const presetsBar = document.createElement('div');
+    presetsBar.className = 'exh-presets-bar';
+
     bar.appendChild(header);
+    bar.appendChild(presetsBar);
     bar.appendChild(container);
 
     searchInput.parentElement.insertAdjacentElement('afterend', bar);
 
     renderTags(tags, 'all', '', container);
     restoreSelectedChipsFromFSearch(tags);
+    renderSearchPresetsBar(presetsBar, tags, messages || {});
 }
 
 /**

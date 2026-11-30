@@ -3,7 +3,7 @@
  * - 新增：在書籍詳情頁載入 tag_translator.js 模組，以顯示自訂標籤名稱。
  */
 
-console.log("ExHentai 小幫手 v1.3.0 已啟動 (模組化)。");
+console.log(`ExHentai 小幫手 v${browser.runtime.getManifest().version} 已啟動 (模組化)。`);
 
 const moduleInitState = window.exhentaiModuleInitState || {
     mainInProgress: false,
@@ -59,11 +59,13 @@ window.scriptSettings = window.scriptSettings || {
     fitToWindow: true,
     fullScreenImage: false,
     imageZoomScale: 100,
+    readerBrightness: 100,
     hidePreviewBar: false,
     doublePageMode: false,
     doublePageCoverSingle: true,
     doublePageAutoSpread: true,
     enableWheelFlip: true,
+    enableClickFlip: false,
     hideCompletedInGrid: false,
     reverseReadingDirection: false,
     preloadCount: 3,
@@ -75,6 +77,7 @@ window.scriptSettings = window.scriptSettings || {
     keyZoomIn: '=',
     keyZoomOut: '-',
     keyZoomReset: '0',
+    keyReload: 'r',
     keyHide: 'q',
     keyExit: 'e',
     keyClear: 'w',

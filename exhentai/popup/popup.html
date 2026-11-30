@@ -85,6 +85,14 @@
                         <input type="checkbox" id="enable-wheel-flip" data-setting-key="enableWheelFlip">
                     </div>
                     <div class="setting">
+                        <label for="enable-click-flip" data-i18n="enableClickFlip">點擊畫面左右翻頁 (翻頁模式)：</label>
+                        <input type="checkbox" id="enable-click-flip" data-setting-key="enableClickFlip">
+                    </div>
+                    <div class="setting">
+                        <label for="reader-brightness" data-i18n="readerBrightness">閱讀器圖片亮度 (%)：</label>
+                        <input type="number" id="reader-brightness" min="60" max="100" step="5" value="100" data-setting-key="readerBrightness">
+                    </div>
+                    <div class="setting">
                         <label for="reverse-reading-direction" data-i18n="reverseReadingDirection">左開/右開閱讀方向：</label>
                         <input type="checkbox" id="reverse-reading-direction" data-setting-key="reverseReadingDirection">
                     </div>
@@ -147,6 +155,12 @@
                     <div class="history-search-container">
                         <input type="search" id="history-search-input"
                             data-i18n-placeholder="searchHistoryPlaceholder" placeholder="搜尋畫廊標題或語言...">
+                    </div>
+                    <div id="favorites-category-filter-row" class="history-category-row" style="display: none;">
+                        <label for="favorites-category-filter" data-i18n="favCategoryFilterLabel">分類篩選：</label>
+                        <select id="favorites-category-filter">
+                            <option value="all" data-i18n="filterShowAll">全部顯示</option>
+                        </select>
                     </div>
                 </div>
                 <div id="history-list"></div>

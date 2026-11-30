@@ -2,7 +2,7 @@
  * ExHentai 小幫手 - 背景腳本 (v1.2.6)
  */
 
-console.log("ExHentai 小幫手背景腳本 v1.2.6 已啟動。");
+console.log(`ExHentai 小幫手背景腳本 v${browser.runtime.getManifest().version} 已啟動。`);
 
 const galleryCache = new Map();
 const GALLERY_CACHE_TTL_MS = 120 * 60 * 1000;
@@ -19,6 +19,8 @@ const READING_PROGRESS_KEY = 'readingProgress';
 const MAX_READING_PROGRESS_ITEMS = 500;
 const SAVED_GALLERIES_KEY = 'savedGalleries';
 const MAX_SAVED_GALLERIES = 1000;
+const SEARCH_PRESETS_KEY = 'searchPresets';
+const MAX_SEARCH_PRESETS = 100;
 const VALID_UI_LANGUAGES = new Set([
     'auto', 'zh_TW', 'zh_CN', 'en', 'ja', 'ko', 'es', 'de', 'fr', 'pt_BR', 'ru'
 ]);
@@ -799,6 +801,8 @@ async function batchUpdateSavedGalleries(galleriesToMerge) {
                 thumbnailSrc: item.thumbnailSrc || '',
                 language: item.language || null,
                 totalPages: Number(item.totalPages) || 0,
+                category: typeof item.category === 'string' ? item.category.trim() : '',
+                note: typeof item.note === 'string' ? item.note.trim() : '',
                 addedAt: item.addedAt || Date.now(),
             });
             addedCount += 1;
@@ -811,6 +815,150 @@ async function batchUpdateSavedGalleries(galleriesToMerge) {
         return { success: true, addedCount };
     } catch (error) {
         console.error('[BG] 批次匯入收藏畫廊時發生錯誤:', error);
+        return { success: false, addedCount: 0 };
+    }
+}
+
+/**
+ * 更新指定收藏畫廊的自訂分類與備註
+ * @param {string|null} targetGalleryId - 畫廊 ID
+ * @param {string|null} targetUrl - 畫廊網址
+ * @param {string} category - 自訂分類名稱
+ * @param {string} note - 自訂備註文字
+ * @returns {Promise<{success: boolean}>}
+ */
+async function updateSavedGalleryMeta(targetGalleryId, targetUrl, category, note) {
+    try {
+        const data = await browser.storage.local.get({ [SAVED_GALLERIES_KEY]: [] });
+        const galleries = data[SAVED_GALLERIES_KEY] || [];
+        const normalizedGid = targetGalleryId ? String(targetGalleryId) : extractGalleryIdFromUrl(targetUrl);
+
+        const target = galleries.find(g => {
+            const gId = g.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g.url);
+            if (normalizedGid && gId && normalizedGid === gId) return true;
+            if (targetUrl && g.url === targetUrl) return true;
+            return false;
+        });
+
+        if (!target) {
+            return { success: false, error: 'Gallery not found' };
+        }
+
+        target.category = typeof category === 'string' ? category.trim() : '';
+        target.note = typeof note === 'string' ? note.trim() : '';
+        await browser.storage.local.set({ [SAVED_GALLERIES_KEY]: galleries });
+        return { success: true };
+    } catch (error) {
+        console.error('[BG] 更新收藏畫廊分類與備註時發生錯誤:', error);
+        return { success: false };
+    }
+}
+
+// --- 搜尋預設組合處理函式 ---
+/**
+ * 取得所有已儲存的常用搜尋組合清單
+ * @returns {Promise<{presets: Array<object>}>}
+ */
+async function getSearchPresets() {
+    try {
+        const data = await browser.storage.local.get({ [SEARCH_PRESETS_KEY]: [] });
+        return { presets: data[SEARCH_PRESETS_KEY] || [] };
+    } catch (error) {
+        console.error('[BG] 讀取搜尋組合清單時發生錯誤:', error);
+        return { presets: [] };
+    }
+}
+
+/**
+ * 新增或覆寫一筆常用搜尋組合
+ * @param {string} name - 搜尋組合名稱
+ * @param {string} query - 對應的 f_search 搜尋語法字串
+ * @returns {Promise<{success: boolean, presets: Array<object>}>}
+ */
+async function saveSearchPreset(name, query) {
+    try {
+        const cleanName = typeof name === 'string' ? name.trim() : '';
+        const cleanQuery = typeof query === 'string' ? query.trim() : '';
+        if (!cleanName || !cleanQuery) {
+            return { success: false, presets: [] };
+        }
+        const data = await browser.storage.local.get({ [SEARCH_PRESETS_KEY]: [] });
+        let presets = data[SEARCH_PRESETS_KEY] || [];
+        const existingIdx = presets.findIndex(p => p.name === cleanName);
+        if (existingIdx > -1) {
+            presets[existingIdx].query = cleanQuery;
+            presets[existingIdx].updatedAt = Date.now();
+        } else {
+            presets.unshift({
+                id: `preset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: cleanName,
+                query: cleanQuery,
+                createdAt: Date.now(),
+            });
+            if (presets.length > MAX_SEARCH_PRESETS) {
+                presets = presets.slice(0, MAX_SEARCH_PRESETS);
+            }
+        }
+        await browser.storage.local.set({ [SEARCH_PRESETS_KEY]: presets });
+        return { success: true, presets };
+    } catch (error) {
+        console.error('[BG] 儲存搜尋組合時發生錯誤:', error);
+        return { success: false, presets: [] };
+    }
+}
+
+/**
+ * 刪除指定的常用搜尋組合
+ * @param {string} presetId - 搜尋組合 ID
+ * @returns {Promise<{success: boolean, presets: Array<object>}>}
+ */
+async function deleteSearchPreset(presetId) {
+    try {
+        const data = await browser.storage.local.get({ [SEARCH_PRESETS_KEY]: [] });
+        const presets = (data[SEARCH_PRESETS_KEY] || []).filter(p => p.id !== presetId);
+        await browser.storage.local.set({ [SEARCH_PRESETS_KEY]: presets });
+        return { success: true, presets };
+    } catch (error) {
+        console.error('[BG] 刪除搜尋組合時發生錯誤:', error);
+        return { success: false, presets: [] };
+    }
+}
+
+/**
+ * 批次合併匯入的常用搜尋組合（依名稱去重）
+ * @param {Array<object>} presetsToMerge - 欲匯入的搜尋組合陣列
+ * @returns {Promise<{success: boolean, addedCount: number}>}
+ */
+async function batchUpdateSearchPresets(presetsToMerge) {
+    try {
+        if (!Array.isArray(presetsToMerge) || presetsToMerge.length === 0) {
+            return { success: true, addedCount: 0 };
+        }
+        const data = await browser.storage.local.get({ [SEARCH_PRESETS_KEY]: [] });
+        let presets = data[SEARCH_PRESETS_KEY] || [];
+        const existingNames = new Set(presets.map(p => p.name));
+        let addedCount = 0;
+        const toPrepend = [];
+        for (const p of presetsToMerge) {
+            const name = typeof p?.name === 'string' ? p.name.trim() : '';
+            const query = typeof p?.query === 'string' ? p.query.trim() : '';
+            if (!name || !query || existingNames.has(name)) continue;
+            existingNames.add(name);
+            toPrepend.push({
+                id: p.id || `preset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name,
+                query,
+                createdAt: p.createdAt || Date.now(),
+            });
+            addedCount += 1;
+        }
+        if (addedCount > 0) {
+            presets = [...toPrepend, ...presets].slice(0, MAX_SEARCH_PRESETS);
+            await browser.storage.local.set({ [SEARCH_PRESETS_KEY]: presets });
+        }
+        return { success: true, addedCount };
+    } catch (error) {
+        console.error('[BG] 批次匯入搜尋組合時發生錯誤:', error);
         return { success: false, addedCount: 0 };
     }
 }
@@ -856,7 +1004,7 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
         return { success: false, error: 'Missing galleryId' };
     }
 
-    if (galleryId && !galleryCache.has(galleryId)) {
+    if (requiresGalleryId.has(type) && galleryId && !galleryCache.has(galleryId)) {
         cleanupGalleryCache();
         galleryCache.set(galleryId, {
             pages: new Map(),
@@ -866,7 +1014,7 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
             lastAccess: Date.now(),
         });
     }
-    const galleryData = galleryCache.get(galleryId);
+    const galleryData = requiresGalleryId.has(type) ? galleryCache.get(galleryId) : null;
     if (galleryData) {
         galleryData.lastAccess = Date.now();
     }
@@ -975,6 +1123,24 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
 
         case 'batch_update_saved_galleries':
             return await batchUpdateSavedGalleries(message.galleriesToMerge);
+
+        case 'update_saved_gallery_meta':
+            return await updateSavedGalleryMeta(message.galleryId, message.url, message.category, message.note);
+
+        case 'get_search_presets':
+            return await getSearchPresets();
+
+        case 'save_search_preset':
+            return await saveSearchPreset(message.name, message.query);
+
+        case 'delete_search_preset':
+            return await deleteSearchPreset(message.presetId);
+
+        case 'batch_update_search_presets':
+            return await batchUpdateSearchPresets(message.presetsToMerge);
+
+        case 'add_saved_tag':
+            return await addTag(message.tag);
 
         case 'get_saved_tags': {
             const tagsData = await browser.storage.local.get({ [SAVED_TAGS_KEY]: [] });

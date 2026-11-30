@@ -84,13 +84,95 @@ async function setupInlineUploaderBlockButton() {
     gdn.appendChild(btn);
 }
 
+/**
+ * 注入畫廊內頁標籤 Hover 快捷收藏／封鎖按鈕的樣式
+ */
+function injectTagActionCSS() {
+    if (document.getElementById('exh-tag-hover-actions-style')) return;
+    const style = document.createElement('style');
+    style.id = 'exh-tag-hover-actions-style';
+    style.textContent = `
+        #taglist .gt, #taglist .gtl, #taglist .gtw {
+            position: relative;
+        }
+        .exh-tag-quick-actions {
+            display: none;
+            align-items: center;
+            gap: 2px;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+        #taglist .gt:hover .exh-tag-quick-actions,
+        #taglist .gtl:hover .exh-tag-quick-actions,
+        #taglist .gtw:hover .exh-tag-quick-actions {
+            display: inline-flex;
+        }
+        .exh-tag-quick-btn {
+            background: rgba(30, 30, 30, 0.85);
+            color: #ccc;
+            border: 1px solid #666;
+            border-radius: 3px;
+            padding: 0 3px;
+            font-size: 10px;
+            line-height: 14px;
+            cursor: pointer;
+        }
+        .exh-tag-quick-btn:hover {
+            background: #444;
+            color: #fff;
+        }
+        .exh-tag-quick-btn.is-active-fav {
+            color: #ffd700;
+            border-color: #ffd700;
+        }
+        .exh-tag-quick-btn.is-active-block {
+            color: #ff8a8a;
+            border-color: #ef4444;
+            background: rgba(127, 29, 29, 0.85);
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+/**
+ * 同步單一標籤 DOM 節點的收藏高亮外觀與文字星號
+ * @param {HTMLAnchorElement} link - 標籤連結元素
+ * @param {boolean} isSaved - 是否已收藏
+ */
+function applyTagBookmarkVisual(link, isSaved) {
+    const parentDiv = link.closest('.gt, .gtl, .gtw');
+    const cleanText = link.textContent.replace(/^★\s*/, '');
+    if (isSaved) {
+        link.dataset.exhBookmarked = 'true';
+        link.textContent = `★ ${cleanText}`;
+        if (parentDiv) {
+            parentDiv.style.borderColor = '#ffd700';
+            parentDiv.style.boxShadow = '0 0 4px rgba(255, 215, 0, 0.45)';
+        }
+    } else {
+        delete link.dataset.exhBookmarked;
+        link.textContent = cleanText;
+        if (parentDiv) {
+            parentDiv.style.borderColor = '';
+            parentDiv.style.boxShadow = '';
+        }
+    }
+}
+
 async function runTranslation() {
     const taglist = document.getElementById('taglist');
     if (!taglist) return;
 
-    // 1. 從背景腳本獲取所有已儲存的標籤
-    const { tags } = await browser.runtime.sendMessage({ type: 'get_saved_tags' });
-    if (!tags || tags.length === 0) return;
+    injectTagActionCSS();
+
+    // 1. 從背景腳本獲取所有已儲存標籤、封鎖標籤與多語系提示
+    const [savedTagsRes, blockedTagsRes, i18n] = await Promise.all([
+        browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
+        browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] })),
+        getI18nMessages(['tagQuickFavTitle', 'tagQuickUnfavTitle', 'tagQuickBlockTitle', 'tagQuickUnblockTitle'])
+    ]);
+    const tags = savedTagsRes?.tags || [];
+    const blockedTagSet = new Set(blockedTagsRes?.blockedTags || []);
 
     // 2. 建立查找映射表與已收藏集合
     const translationMap = new Map();
@@ -105,7 +187,7 @@ async function runTranslation() {
     // 3. 選取頁面上所有的標籤連結
     const tagLinks = taglist.querySelectorAll('a[id^="ta_"]');
 
-    // 4. 遍歷所有連結，替換文字內容並標記已收藏的標籤
+    // 4. 遍歷所有連結，替換文字內容、標記已收藏並注入 Hover 快捷收藏／封鎖按鈕
     tagLinks.forEach(link => {
         const onclickAttr = link.getAttribute('onclick');
         if (!onclickAttr) return;
@@ -114,34 +196,92 @@ async function runTranslation() {
         // 例如：從 "return toggle_tagmenu(440446,'character:minato aqua',this)" 中提取 'character:minato aqua'
         const match = onclickAttr.match(/'([^']+)'/);
         if (!match || !match[1]) return;
-        
+
         const originalTag = match[1];
 
         // 5. 如果這個原始標籤存在於我們的映射表中，就進行替換
         if (translationMap.has(originalTag)) {
             const displayTag = translationMap.get(originalTag);
-            
-            // 只取自訂名稱的值部分來顯示 (例如從 "character:湊阿庫婭" 中取出 "湊阿庫婭")
-            const displayValue = displayTag.substring(displayTag.indexOf(':') + 1).trim();
-            
+            const displayValue = displayTag.includes(':')
+                ? displayTag.substring(displayTag.indexOf(':') + 1).trim()
+                : displayTag.trim();
             if (displayValue) {
                 link.textContent = displayValue;
             }
         }
 
         // 若為已收藏的標籤，加上星號與視覺高亮提示
-        if (savedTagSet.has(originalTag) && !link.dataset.exhBookmarked) {
-            link.dataset.exhBookmarked = 'true';
-            link.textContent = `★ ${link.textContent}`;
-            const parentDiv = link.closest('.gt, .gtl, .gtw');
-            if (parentDiv) {
-                parentDiv.style.borderColor = '#ffd700';
-                parentDiv.style.boxShadow = '0 0 4px rgba(255, 215, 0, 0.45)';
-            }
+        if (savedTagSet.has(originalTag)) {
+            applyTagBookmarkVisual(link, true);
+        }
+
+        // 注入 Hover 快捷收藏／封鎖按鈕
+        const parentDiv = link.closest('.gt, .gtl, .gtw');
+        if (parentDiv && !parentDiv.querySelector('.exh-tag-quick-actions')) {
+            const actionsSpan = document.createElement('span');
+            actionsSpan.className = 'exh-tag-quick-actions';
+
+            const favBtn = document.createElement('button');
+            favBtn.type = 'button';
+            favBtn.className = 'exh-tag-quick-btn';
+            const syncFavBtn = (saved) => {
+                favBtn.textContent = saved ? '★' : '☆';
+                favBtn.classList.toggle('is-active-fav', saved);
+                favBtn.title = saved
+                    ? (i18n.tagQuickUnfavTitle || '取消收藏此標籤')
+                    : (i18n.tagQuickFavTitle || '快速收藏此標籤');
+            };
+            syncFavBtn(savedTagSet.has(originalTag));
+
+            favBtn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (savedTagSet.has(originalTag)) {
+                    await browser.runtime.sendMessage({ type: 'delete_saved_tag', tagOriginal: originalTag }).catch(() => {});
+                    savedTagSet.delete(originalTag);
+                    syncFavBtn(false);
+                    applyTagBookmarkVisual(link, false);
+                } else {
+                    await browser.runtime.sendMessage({ type: 'add_saved_tag', tag: originalTag }).catch(() => {});
+                    savedTagSet.add(originalTag);
+                    syncFavBtn(true);
+                    applyTagBookmarkVisual(link, true);
+                }
+            });
+
+            const blockBtn = document.createElement('button');
+            blockBtn.type = 'button';
+            blockBtn.className = 'exh-tag-quick-btn';
+            const syncBlockBtn = (blocked) => {
+                blockBtn.textContent = blocked ? '✓🚫' : '🚫';
+                blockBtn.classList.toggle('is-active-block', blocked);
+                blockBtn.title = blocked
+                    ? (i18n.tagQuickUnblockTitle || '解除封鎖此標籤')
+                    : (i18n.tagQuickBlockTitle || '快速封鎖此標籤');
+            };
+            syncBlockBtn(blockedTagSet.has(originalTag));
+
+            blockBtn.addEventListener('click', async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (blockedTagSet.has(originalTag)) {
+                    await browser.runtime.sendMessage({ type: 'remove_blocked_tag', tag: originalTag }).catch(() => {});
+                    blockedTagSet.delete(originalTag);
+                    syncBlockBtn(false);
+                } else {
+                    await browser.runtime.sendMessage({ type: 'add_blocked_tag', tag: originalTag }).catch(() => {});
+                    blockedTagSet.add(originalTag);
+                    syncBlockBtn(true);
+                }
+            });
+
+            actionsSpan.appendChild(favBtn);
+            actionsSpan.appendChild(blockBtn);
+            parentDiv.appendChild(actionsSpan);
         }
     });
 
-    console.log(`[ExH] 已完成 ${tagLinks.length} 個頁面標籤的自訂名稱與收藏標記檢查。`);
+    console.log(`[ExH] 已完成 ${tagLinks.length} 個頁面標籤的自訂名稱、收藏標記與快捷操作初始化。`);
 }
 
 export function initTagTranslator() {

@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "Restablecer zoom ({key})"
+  },
+  "enableClickFlip": {
+    "message": "Clic izquierdo/derecho para pasar página (Horizontal):"
+  },
+  "readerBrightness": {
+    "message": "Brillo de imagen del lector (%):"
+  },
+  "keyReload": {
+    "message": "Recargar imagen"
+  },
+  "resetHotkeysButton": {
+    "message": "Restablecer valores"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ Atajos duplicados detectados: {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "Ajustar brillo nocturno (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "Descargar imagen actual"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ Recargar imagen"
+  },
+  "switchToEH": {
+    "message": "⇄ Cambiar a E-Hentai"
+  },
+  "switchToExH": {
+    "message": "⇄ Cambiar a ExHentai"
+  },
+  "tagQuickFavTitle": {
+    "message": "Añadir etiqueta a favoritos"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "Quitar de favoritos"
+  },
+  "tagQuickBlockTitle": {
+    "message": "Bloquear etiqueta"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "Desbloquear etiqueta"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 Guardar búsqueda"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "Nombre y pulsa Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "Eliminar búsqueda guardada"
+  },
+  "favCategoryFilterLabel": {
+    "message": "Categoría:"
+  },
+  "favCategoryUncategorized": {
+    "message": "Sin categoría"
+  },
+  "editFavMetaTitle": {
+    "message": "Editar categoría y nota"
+  },
+  "favCategoryPlaceholder": {
+    "message": "Categoría (ej. Por leer)"
+  },
+  "favNotePlaceholder": {
+    "message": "Nota (opcional)"
+  },
+  "ioScopeTags": {
+    "message": "Marcadores de etiquetas"
+  },
+  "ioScopeBlocked": {
+    "message": "Listas de bloqueo"
+  },
+  "ioScopeGalleries": {
+    "message": "Galerías favoritas"
+  },
+  "ioScopeProgress": {
+    "message": "Progreso de lectura"
+  },
+  "ioScopeSettings": {
+    "message": "Ajustes y preajustes"
   }
 }

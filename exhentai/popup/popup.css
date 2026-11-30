@@ -389,6 +389,89 @@ hr {
     color: #f59e0b;
 }
 
+.history-category-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.history-category-row select {
+    max-width: none;
+    flex-grow: 1;
+}
+
+.history-item-category-badge {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1d4ed8;
+    background-color: #dbeafe;
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+html.dark-theme .history-item-category-badge {
+    color: #93c5fd;
+    background-color: #1e3a8a;
+}
+
+.history-item-note {
+    font-size: 11px;
+    color: var(--label-color);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-item-meta-btn {
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: none;
+    color: #aaa;
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 50%;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.history-item-meta-btn:hover {
+    background-color: var(--hover-bg);
+    color: var(--text-color);
+}
+
+.history-meta-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    margin: 4px 0 6px;
+    background: var(--input-bg);
+    border: 1px solid var(--tab-active-color);
+    border-radius: 6px;
+}
+
+.history-meta-editor input {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 12px;
+    border: 1px solid var(--input-border);
+    background: var(--bg-color);
+    color: var(--input-text);
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.history-meta-editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
 .bookmarks-header-buttons {
     display: flex;
     gap: 8px;

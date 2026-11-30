@@ -273,7 +273,8 @@ function buildGridViewCSS(columns) {
             width: 15px;
             height: 15px;
         }
-        .exh-grid-item.exh-grid-item-hidden {
+        .exh-grid-item.exh-grid-item-hidden,
+        .exh-grid-item.exh-grid-blocked-hidden {
             display: none !important;
         }
         #exh-back-to-top-btn {
@@ -322,18 +323,13 @@ function injectGridViewCSS() {
 
 function createGridItemFromRow(row) {
     try {
-        // 如果這個 row 已經被 blocker 隱藏，直接略過
-        if (row.style.display === 'none') {
+        // 如果這個 row 是被網站原生或其他工具隱藏（而非本擴充功能封鎖器隱藏），直接略過
+        if (row.style.display === 'none' && row.dataset.exhBlockerOriginalDisplay === undefined) {
             return null;
         }
 
         const uploaderLink = row.querySelector('a[href*="/uploader/"]');
         const uploaderName = uploaderLink ? uploaderLink.textContent.trim() : '';
-
-        // 針對無窮下拉載入的新 row，需重新判斷是否封鎖上傳者
-        if (uploaderName && isUploaderBlocked(uploaderName)) {
-            return null;
-        }
 
         const tagElements = row.querySelectorAll('.gt, .gtl');
         const rowTags = [];
@@ -341,11 +337,12 @@ function createGridItemFromRow(row) {
             const tagTitle = tagNode.getAttribute('title');
             if (tagTitle) {
                 rowTags.push(tagTitle);
-                if (isTagBlocked(tagTitle)) {
-                    return null;
-                }
             }
         }
+
+        const isInitiallyBlocked =
+            (uploaderName && isUploaderBlocked(uploaderName)) ||
+            rowTags.some(t => isTagBlocked(t));
 
         // 相容 Compact (gl*c)、Minimal (gl*m)、Extended (gl*e) 與 Thumbnail (gl*t) 四種模式
         const categoryDiv = row.querySelector('.gl1c div, .gl1m div, .cn, .cs');
@@ -368,6 +365,9 @@ function createGridItemFromRow(row) {
         }
         if (rowTags.length > 0) {
             gridItem.dataset.tags = JSON.stringify(rowTags);
+        }
+        if (isInitiallyBlocked) {
+            gridItem.classList.add('exh-grid-blocked-hidden');
         }
 
         const imgSrc = thumbImg.getAttribute('data-src') || thumbImg.src;
@@ -861,16 +861,41 @@ export async function initGridView() {
     await enableGridView();
 }
 
+/**
+ * 依據最新的封鎖上傳者與標籤名單，同步隱藏或還原網格視圖中的畫廊卡片
+ * @param {string[]} [uploaders] - 最新封鎖上傳者清單
+ * @param {string[]} [blockedTags] - 最新封鎖標籤清單
+ */
+function syncGridBlockedState(uploaders, blockedTags) {
+    const uploaderSet = Array.isArray(uploaders) ? new Set(uploaders) : null;
+    const tagSet = Array.isArray(blockedTags) ? new Set(blockedTags) : null;
+
+    const gridItems = document.querySelectorAll('.exh-grid-view .exh-grid-item');
+    gridItems.forEach(item => {
+        const uploader = item.dataset.uploader || '';
+        let tags = [];
+        try {
+            tags = JSON.parse(item.dataset.tags || '[]');
+        } catch (_) {}
+
+        const blockedByUploader = uploader
+            ? (uploaderSet ? uploaderSet.has(uploader) : isUploaderBlocked(uploader))
+            : false;
+        const blockedByTag = tags.some(t => (tagSet ? tagSet.has(t) : isTagBlocked(t)));
+
+        item.classList.toggle('exh-grid-blocked-hidden', blockedByUploader || blockedByTag);
+    });
+}
+
 browser.runtime.onMessage.addListener((message) => {
     if (message.type === 'uploader_blocked') {
         const uploaderName = message.uploader;
         if (!uploaderName) return;
 
-        // 移除 grid view 中的項目（避免特殊字元造成 CSS 選擇器語法錯誤）
         const gridItems = document.querySelectorAll('.exh-grid-item[data-uploader]');
         gridItems.forEach(item => {
             if (item.dataset.uploader === uploaderName) {
-                item.remove();
+                item.classList.add('exh-grid-blocked-hidden');
             }
         });
     } else if (message.type === 'tag_blocked') {
@@ -882,11 +907,19 @@ browser.runtime.onMessage.addListener((message) => {
             try {
                 const tags = JSON.parse(item.dataset.tags || '[]');
                 if (tags.includes(blockedTag)) {
-                    item.remove();
+                    item.classList.add('exh-grid-blocked-hidden');
                 }
             } catch (e) {
                 // ignore JSON parse error
             }
         });
+    }
+});
+
+browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes.blockedUploaders || changes.blockedTags)) {
+        const uploaders = changes.blockedUploaders ? (changes.blockedUploaders.newValue || []) : undefined;
+        const blockedTags = changes.blockedTags ? (changes.blockedTags.newValue || []) : undefined;
+        syncGridBlockedState(uploaders, blockedTags);
     }
 });

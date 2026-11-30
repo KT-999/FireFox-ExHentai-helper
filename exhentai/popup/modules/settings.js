@@ -20,11 +20,17 @@ const toggleReaderModeSettings = (mode) => {
         fullScreenRow.style.display = isCustomReader ? 'flex' : 'none';
     }
 
+    const brightnessRow = document.getElementById('reader-brightness')?.parentElement;
+    if (brightnessRow) {
+        brightnessRow.style.display = isCustomReader ? 'flex' : 'none';
+    }
+
     const horizontalSettings = [
         document.getElementById('preload-count')?.parentElement,
         document.getElementById('hide-preview-bar')?.parentElement,
         document.getElementById('double-page-mode')?.parentElement,
         document.getElementById('enable-wheel-flip')?.parentElement,
+        document.getElementById('enable-click-flip')?.parentElement,
         document.getElementById('reverse-reading-direction')?.parentElement,
     ].filter(Boolean);
 
@@ -124,6 +130,8 @@ const loadSettings = async () => {
         doublePageCoverSingle: true,
         doublePageAutoSpread: true,
         enableWheelFlip: true,
+        enableClickFlip: false,
+        readerBrightness: 100,
         reverseReadingDirection: false,
         themeMode: 'system',
         uiLanguage: 'auto'

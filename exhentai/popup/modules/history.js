@@ -6,6 +6,8 @@ const historySearchInput = document.getElementById('history-search-input');
 const subtabRecentBtn = document.getElementById('history-subtab-recent');
 const subtabFavoritesBtn = document.getElementById('history-subtab-favorites');
 const subtabUnreadBtn = document.getElementById('history-subtab-unread');
+const favCategoryFilterRow = document.getElementById('favorites-category-filter-row');
+const favCategoryFilterSelect = document.getElementById('favorites-category-filter');
 
 let currentSubtab = 'recent';
 let renderedItemsCache = [];
@@ -35,7 +37,43 @@ const switchHistorySubtab = (subtab) => {
 };
 
 /**
- * 依據目前子分頁與搜尋關鍵字篩選並渲染歷史紀錄／收藏畫廊清單
+ * 更新收藏畫廊分類下拉選單選項（依目前收藏中出現的自訂分類動態產生）
+ * @param {Array<object>} savedGalleries - 所有收藏畫廊清單
+ */
+const syncFavoriteCategoryFilterOptions = (savedGalleries) => {
+    if (!favCategoryFilterRow || !favCategoryFilterSelect) return;
+    favCategoryFilterRow.style.display = currentSubtab === 'favorites' ? 'flex' : 'none';
+    if (currentSubtab !== 'favorites') return;
+
+    const currentVal = favCategoryFilterSelect.value || 'all';
+    const categories = [...new Set(
+        savedGalleries.map(g => (g.category || '').trim()).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b));
+
+    clearElement(favCategoryFilterSelect);
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = getMessage('filterShowAll');
+    favCategoryFilterSelect.appendChild(allOpt);
+
+    const uncatOpt = document.createElement('option');
+    uncatOpt.value = '__uncategorized__';
+    uncatOpt.textContent = getMessage('favCategoryUncategorized');
+    favCategoryFilterSelect.appendChild(uncatOpt);
+
+    categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        favCategoryFilterSelect.appendChild(opt);
+    });
+
+    const validValues = new Set(['all', '__uncategorized__', ...categories]);
+    favCategoryFilterSelect.value = validValues.has(currentVal) ? currentVal : 'all';
+};
+
+/**
+ * 依據目前子分頁、自訂分類與搜尋關鍵字篩選並渲染歷史紀錄／收藏畫廊清單
  */
 export const renderHistory = async () => {
     const [historyRes, savedRes] = await Promise.all([
@@ -45,6 +83,7 @@ export const renderHistory = async () => {
 
     const history = historyRes?.history || [];
     const savedGalleries = savedRes?.galleries || [];
+    syncFavoriteCategoryFilterOptions(savedGalleries);
 
     const savedGidSet = new Set();
     const savedUrlSet = new Set();
@@ -56,7 +95,13 @@ export const renderHistory = async () => {
 
     let sourceItems = history;
     if (currentSubtab === 'favorites') {
-        sourceItems = savedGalleries;
+        const selectedCategory = favCategoryFilterSelect?.value || 'all';
+        sourceItems = savedGalleries.filter(g => {
+            const cat = (g.category || '').trim();
+            if (selectedCategory === 'all') return true;
+            if (selectedCategory === '__uncategorized__') return !cat;
+            return cat === selectedCategory;
+        });
     } else if (currentSubtab === 'unread') {
         sourceItems = history.filter(item => {
             if (!item.lastReadPage) return false;
@@ -72,7 +117,9 @@ export const renderHistory = async () => {
         ? sourceItems.filter(item => {
             const title = (item.title || '').toLowerCase();
             const lang = (item.language || '').toLowerCase();
-            return title.includes(searchTerm) || lang.includes(searchTerm);
+            const cat = (item.category || '').toLowerCase();
+            const note = (item.note || '').toLowerCase();
+            return title.includes(searchTerm) || lang.includes(searchTerm) || cat.includes(searchTerm) || note.includes(searchTerm);
         })
         : sourceItems;
 
@@ -131,6 +178,13 @@ export const renderHistory = async () => {
             badgesWrapper.appendChild(progBadge);
         }
 
+        if (item.category) {
+            const catBadge = document.createElement('span');
+            catBadge.className = 'history-item-category-badge';
+            catBadge.textContent = item.category;
+            badgesWrapper.appendChild(catBadge);
+        }
+
         if (item.language) {
             const langDiv = document.createElement('div');
             langDiv.className = 'history-item-language';
@@ -141,6 +195,13 @@ export const renderHistory = async () => {
         bottomRow.appendChild(badgesWrapper);
 
         infoDiv.appendChild(titleDiv);
+        if (item.note) {
+            const noteDiv = document.createElement('div');
+            noteDiv.className = 'history-item-note';
+            noteDiv.textContent = `📝 ${item.note}`;
+            noteDiv.title = item.note;
+            infoDiv.appendChild(noteDiv);
+        }
         infoDiv.appendChild(bottomRow);
 
         a.appendChild(img);
@@ -167,6 +228,15 @@ export const renderHistory = async () => {
         favBtn.title = isFavorited ? getMessage('favGalleryAdded') : getMessage('favGalleryAdd');
         favBtn.dataset.index = String(idx);
         itemWrapper.appendChild(favBtn);
+
+        if (currentSubtab === 'favorites') {
+            const metaBtn = document.createElement('button');
+            metaBtn.className = 'history-item-meta-btn';
+            metaBtn.innerHTML = '&#9998;';
+            metaBtn.title = getMessage('editFavMetaTitle');
+            metaBtn.dataset.index = String(idx);
+            itemWrapper.appendChild(metaBtn);
+        }
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'history-item-delete-btn';
@@ -239,6 +309,68 @@ const handleDeleteHistoryItem = async (deleteBtn) => {
     }
 };
 
+/**
+ * 於指定收藏畫廊項目下方開啟行內分類與備註編輯器
+ * @param {HTMLButtonElement} metaBtn - 被點擊的編輯按鈕
+ */
+const handleEditFavoriteMeta = (metaBtn) => {
+    const idx = parseInt(metaBtn.dataset.index, 10);
+    const item = renderedItemsCache[idx];
+    const row = metaBtn.closest('.history-item');
+    if (!item || !row) return;
+
+    const existingEditor = historyListContainer.querySelector('.history-meta-editor');
+    if (existingEditor) existingEditor.remove();
+
+    const editor = document.createElement('div');
+    editor.className = 'history-meta-editor';
+
+    const catInput = document.createElement('input');
+    catInput.type = 'text';
+    catInput.className = 'history-meta-category-input';
+    catInput.value = item.category || '';
+    catInput.placeholder = getMessage('favCategoryPlaceholder');
+
+    const noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.className = 'history-meta-note-input';
+    noteInput.value = item.note || '';
+    noteInput.placeholder = getMessage('favNotePlaceholder');
+
+    const actions = document.createElement('div');
+    actions.className = 'history-meta-editor-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn-secondary btn-small';
+    cancelBtn.textContent = getMessage('cancelButton');
+    cancelBtn.addEventListener('click', () => editor.remove());
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn-small';
+    saveBtn.textContent = getMessage('confirmButton');
+    saveBtn.addEventListener('click', async () => {
+        await browser.runtime.sendMessage({
+            type: 'update_saved_gallery_meta',
+            galleryId: item.galleryId || extractGalleryId(item.url),
+            url: item.url,
+            category: catInput.value.trim(),
+            note: noteInput.value.trim(),
+        }).catch(() => {});
+        await renderHistory();
+    });
+
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
+    editor.appendChild(catInput);
+    editor.appendChild(noteInput);
+    editor.appendChild(actions);
+
+    row.insertAdjacentElement('afterend', editor);
+    catInput.focus();
+};
+
 export const initHistory = () => {
     document.getElementById('clear-history-button').addEventListener('click', handleClearHistory);
 
@@ -252,7 +384,18 @@ export const initHistory = () => {
         historySearchInput.addEventListener('input', () => renderHistory());
     }
 
+    if (favCategoryFilterSelect) {
+        favCategoryFilterSelect.addEventListener('change', () => renderHistory());
+    }
+
     historyListContainer.addEventListener('click', (e) => {
+        const metaBtn = e.target.closest('.history-item-meta-btn');
+        if (metaBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleEditFavoriteMeta(metaBtn);
+            return;
+        }
         const favBtn = e.target.closest('.history-item-fav-btn');
         if (favBtn) {
             e.preventDefault();

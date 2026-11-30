@@ -31,6 +31,9 @@
             <label data-i18n="keyZoomReset"></label>
             <button id="key-btn-zoom-reset" class="key-input-btn"></button>
 
+            <label data-i18n="keyReload"></label>
+            <button id="key-btn-reload" class="key-input-btn"></button>
+
             <label data-i18n="keyHide"></label>
             <button id="key-btn-hide" class="key-input-btn"></button>
 
@@ -40,8 +43,13 @@
             <label data-i18n="keyClear"></label>
             <button id="key-btn-clear" class="key-input-btn"></button>
         </div>
-        
-        <button id="save-button" data-i18n="saveHotkeys"></button>
+
+        <p id="conflict-warning" class="conflict-warning"></p>
+
+        <div class="options-actions">
+            <button id="save-button" data-i18n="saveHotkeys"></button>
+            <button id="reset-defaults-button" class="btn-secondary" data-i18n="resetHotkeysButton"></button>
+        </div>
         <p id="status-message" class="status"></p>
     </div>
     <script src="options.js" type="module"></script>

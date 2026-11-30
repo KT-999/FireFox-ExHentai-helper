@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "重設圖片縮放比例 ({key})"
+  },
+  "enableClickFlip": {
+    "message": "點擊畫面左右翻頁 (翻頁模式)："
+  },
+  "readerBrightness": {
+    "message": "閱讀器圖片亮度 (%)："
+  },
+  "keyReload": {
+    "message": "重新載入圖片"
+  },
+  "resetHotkeysButton": {
+    "message": "還原預設值"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ 偵測到重複的快捷鍵：{keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "調整夜間閱讀圖片亮度 (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "下載目前頁面圖片"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ 重新載入圖片"
+  },
+  "switchToEH": {
+    "message": "⇄ 切換至 E-Hentai"
+  },
+  "switchToExH": {
+    "message": "⇄ 切換至 ExHentai"
+  },
+  "tagQuickFavTitle": {
+    "message": "快速收藏此標籤"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "取消收藏此標籤"
+  },
+  "tagQuickBlockTitle": {
+    "message": "快速封鎖此標籤"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "解除封鎖此標籤"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 儲存目前搜尋"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "輸入組合名稱並按 Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "刪除此搜尋組合"
+  },
+  "favCategoryFilterLabel": {
+    "message": "分類篩選："
+  },
+  "favCategoryUncategorized": {
+    "message": "未分類"
+  },
+  "editFavMetaTitle": {
+    "message": "編輯分類與備註"
+  },
+  "favCategoryPlaceholder": {
+    "message": "分類名稱（例如：待看、精選）"
+  },
+  "favNotePlaceholder": {
+    "message": "備註（選填）"
+  },
+  "ioScopeTags": {
+    "message": "標籤書籤"
+  },
+  "ioScopeBlocked": {
+    "message": "封鎖清單"
+  },
+  "ioScopeGalleries": {
+    "message": "收藏畫廊"
+  },
+  "ioScopeProgress": {
+    "message": "閱讀進度"
+  },
+  "ioScopeSettings": {
+    "message": "設定與搜尋組合"
   }
 }

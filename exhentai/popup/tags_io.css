@@ -87,3 +87,30 @@ html.dark-theme .io-card {
     font-size: 13px;
     font-weight: 500;
 }
+
+.io-scope-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--bg-color);
+    border: 1px solid var(--hr-color);
+    font-size: 12px;
+}
+
+.io-scope-grid label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-color);
+}
+
+.io-scope-grid input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+}

@@ -33,7 +33,8 @@ async function injectContinueReadingBanner(galleryId, detectedTotalPages) {
             targetGalleryId: galleryId
         });
         const progress = res?.progress;
-        if (!progress || !progress.lastPageUrl || !progress.lastReadPage) return;
+        const lastReadPage = progress?.lastReadPage ?? progress?.currentPage;
+        if (!progress || !progress.lastPageUrl || !lastReadPage) return;
 
         const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
         if (!targetContainer || document.getElementById('exh-continue-reading-bar')) return;
@@ -58,12 +59,12 @@ async function injectContinueReadingBanner(galleryId, detectedTotalPages) {
         const textSpan = document.createElement('span');
         if (total > 0) {
             textSpan.textContent = i18n.lastReadProgress
-                ? i18n.lastReadProgress.replace('{page}', progress.lastReadPage).replace('{total}', total)
-                : `📖 上次閱讀進度：第 ${progress.lastReadPage} / ${total} 頁`;
+                ? i18n.lastReadProgress.replace('{page}', lastReadPage).replace('{total}', total)
+                : `📖 上次閱讀進度：第 ${lastReadPage} / ${total} 頁`;
         } else {
             textSpan.textContent = i18n.lastReadProgressSingle
-                ? i18n.lastReadProgressSingle.replace('{page}', progress.lastReadPage)
-                : `📖 上次閱讀進度：第 ${progress.lastReadPage} 頁`;
+                ? i18n.lastReadProgressSingle.replace('{page}', lastReadPage)
+                : `📖 上次閱讀進度：第 ${lastReadPage} 頁`;
         }
 
         const resumeBtn = document.createElement('a');
@@ -166,6 +167,52 @@ async function injectFavoriteGalleryButton(galleryInfo) {
     }
 }
 
+/**
+ * 在畫廊詳細頁面注入 ExHentai ↔ E-Hentai 網址一鍵切換按鈕
+ */
+async function injectSwitchDomainButton() {
+    if (document.getElementById('exh-switch-domain-btn')) return;
+    const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
+    if (!targetContainer) return;
+
+    const host = window.location.hostname;
+    const isEx = host.includes('exhentai.org');
+    const targetHost = isEx ? 'e-hentai.org' : 'exhentai.org';
+    const targetUrl = `https://${targetHost}${window.location.pathname}${window.location.search}`;
+
+    const i18n = await getI18nMessages(['switchToEH', 'switchToExH']);
+    if (document.getElementById('exh-switch-domain-btn')) return;
+
+    const link = document.createElement('a');
+    link.id = 'exh-switch-domain-btn';
+    link.href = targetUrl;
+    link.textContent = isEx
+        ? (i18n.switchToEH || '⇄ 切換至 E-Hentai')
+        : (i18n.switchToExH || '⇄ 切換至 ExHentai');
+    Object.assign(link.style, {
+        marginTop: '8px',
+        marginRight: '8px',
+        padding: '5px 10px',
+        borderRadius: '6px',
+        fontSize: '12px',
+        fontWeight: 'bold',
+        textDecoration: 'none',
+        display: 'inline-flex',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+        color: '#93c5fd',
+        border: '1px solid rgba(147, 197, 253, 0.4)',
+        transition: 'background-color 0.2s ease',
+    });
+    link.addEventListener('mouseenter', () => {
+        link.style.backgroundColor = 'rgba(147, 197, 253, 0.2)';
+    });
+    link.addEventListener('mouseleave', () => {
+        link.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+    });
+    targetContainer.appendChild(link);
+}
+
 function performRecordHistory(titleEl, thumbnailSrc, language) {
     if (hasRecorded) {
         return; // 如果已經紀錄過，就直接返回
@@ -201,6 +248,7 @@ function performRecordHistory(titleEl, thumbnailSrc, language) {
             language,
             totalPages: totalPages || 0,
         });
+        injectSwitchDomainButton();
 
         if (galleryId) {
             injectContinueReadingBanner(galleryId, totalPages);

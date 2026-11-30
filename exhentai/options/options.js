@@ -11,6 +11,7 @@ const defaultKeys = {
     keyZoomIn: '=',
     keyZoomOut: '-',
     keyZoomReset: '0',
+    keyReload: 'r',
     keyHide: 'q',
     keyExit: 'e',
     keyClear: 'w',
@@ -24,10 +25,63 @@ const KEY_BUTTON_BINDINGS = [
     { btnId: 'key-btn-zoom-in', settingKey: 'keyZoomIn' },
     { btnId: 'key-btn-zoom-out', settingKey: 'keyZoomOut' },
     { btnId: 'key-btn-zoom-reset', settingKey: 'keyZoomReset' },
+    { btnId: 'key-btn-reload', settingKey: 'keyReload' },
     { btnId: 'key-btn-hide', settingKey: 'keyHide' },
     { btnId: 'key-btn-exit', settingKey: 'keyExit' },
     { btnId: 'key-btn-clear', settingKey: 'keyClear' },
 ];
+
+/**
+ * 檢查目前快捷鍵設定是否存在重複綁定，並標示衝突按鈕與提示訊息
+ * @returns {boolean} 是否存在衝突
+ */
+function checkDuplicateHotkeys() {
+    const keyCounts = new Map();
+    const btns = KEY_BUTTON_BINDINGS
+        .map(({ btnId }) => document.getElementById(btnId))
+        .filter(Boolean);
+
+    btns.forEach(btn => {
+        const val = (btn.dataset.key || '').toLowerCase();
+        if (!val) return;
+        keyCounts.set(val, (keyCounts.get(val) || 0) + 1);
+    });
+
+    const duplicateKeys = new Set();
+    btns.forEach(btn => {
+        const val = (btn.dataset.key || '').toLowerCase();
+        const isConflict = val && keyCounts.get(val) > 1;
+        btn.classList.toggle('conflict', Boolean(isConflict));
+        if (isConflict) duplicateKeys.add(formatKeyForDisplay(val));
+    });
+
+    const warningEl = document.getElementById('conflict-warning');
+    if (warningEl) {
+        if (duplicateKeys.size > 0) {
+            warningEl.textContent = getMessage('hotkeyConflictWarning', {
+                keys: Array.from(duplicateKeys).join(', ')
+            });
+        } else {
+            warningEl.textContent = '';
+        }
+    }
+    return duplicateKeys.size > 0;
+}
+
+/**
+ * 將所有快捷鍵按鈕重設為預設按鍵並立即儲存
+ */
+function resetDefaultKeys() {
+    KEY_BUTTON_BINDINGS.forEach(({ btnId, settingKey }) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        const val = defaultKeys[settingKey];
+        btn.dataset.key = val;
+        btn.textContent = formatKeyForDisplay(val);
+    });
+    checkDuplicateHotkeys();
+    saveKeySettings();
+}
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
     browser.storage.local.get({ themeMode: 'system' }).then(result => {
@@ -71,6 +125,7 @@ function loadSettings() {
             btn.dataset.key = storedKey;
             btn.textContent = formatKeyForDisplay(storedKey);
         });
+        checkDuplicateHotkeys();
     }).catch(error => {
         console.error('讀取設定時發生錯誤:', error);
     });
@@ -95,6 +150,7 @@ function initKeyListeners() {
             const newKey = event.key.toLowerCase();
             listeningButton.dataset.key = newKey;
             stopListening();
+            checkDuplicateHotkeys();
         }
     };
     
@@ -125,3 +181,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     initKeyListeners();
 });
 document.getElementById('save-button').addEventListener('click', saveKeySettings);
+document.getElementById('reset-defaults-button')?.addEventListener('click', resetDefaultKeys);

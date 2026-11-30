@@ -16,6 +16,13 @@
             <div class="io-card">
                 <h4 data-i18n="exportHeader">匯出書籤與設定</h4>
                 <p class="description" data-i18n="exportDescription">點擊下方按鈕以產生所有已儲存的書籤、封鎖清單、閱讀進度與擴充功能設定。您可以複製 JSON 或直接下載備份檔案。</p>
+                <div class="io-scope-grid" id="export-scope-options">
+                    <label><input type="checkbox" id="export-opt-tags" checked> <span data-i18n="ioScopeTags">標籤書籤</span></label>
+                    <label><input type="checkbox" id="export-opt-blocked" checked> <span data-i18n="ioScopeBlocked">封鎖清單</span></label>
+                    <label><input type="checkbox" id="export-opt-galleries" checked> <span data-i18n="ioScopeGalleries">收藏畫廊</span></label>
+                    <label><input type="checkbox" id="export-opt-progress" checked> <span data-i18n="ioScopeProgress">閱讀進度</span></label>
+                    <label><input type="checkbox" id="export-opt-settings" checked> <span data-i18n="ioScopeSettings">設定與搜尋組合</span></label>
+                </div>
                 <textarea id="export-textarea" readonly data-i18n-placeholder="exportPlaceholder" placeholder="點擊「產生匯出資料」..."></textarea>
                 <div class="button-group">
                     <button id="generate-export-button" class="btn-secondary" data-i18n="generateExportButton">產生匯出資料</button>
@@ -29,6 +36,13 @@
             <div class="io-card">
                 <h4 data-i18n="importHeader">匯入書籤與設定</h4>
                 <p class="description" data-i18n="importDescription">將先前匯出的 JSON 資料貼到下方欄位中點擊「匯入」，或直接選擇備份的 .json 檔案匯入。</p>
+                <div class="io-scope-grid" id="import-scope-options">
+                    <label><input type="checkbox" id="import-opt-tags" checked> <span data-i18n="ioScopeTags">標籤書籤</span></label>
+                    <label><input type="checkbox" id="import-opt-blocked" checked> <span data-i18n="ioScopeBlocked">封鎖清單</span></label>
+                    <label><input type="checkbox" id="import-opt-galleries" checked> <span data-i18n="ioScopeGalleries">收藏畫廊</span></label>
+                    <label><input type="checkbox" id="import-opt-progress" checked> <span data-i18n="ioScopeProgress">閱讀進度</span></label>
+                    <label><input type="checkbox" id="import-opt-settings" checked> <span data-i18n="ioScopeSettings">設定與搜尋組合</span></label>
+                </div>
                 <textarea id="import-textarea" data-i18n-placeholder="importPlaceholder"></textarea>
                 <div class="button-group">
                     <button id="import-file-button" class="btn-secondary" data-i18n="selectBackupFileButton">選擇備份檔 (.json)</button>

@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "拡大率をリセット ({key})"
+  },
+  "enableClickFlip": {
+    "message": "画面左右クリックでページ送り (横開き)："
+  },
+  "readerBrightness": {
+    "message": "リーダー画像明るさ (%)："
+  },
+  "keyReload": {
+    "message": "画像を再読み込み"
+  },
+  "resetHotkeysButton": {
+    "message": "デフォルトに戻す"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ 重複したショートカットキー：{keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "夜間閲覧用の明るさ切替 (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "現在のページ画像をダウンロード"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ 画像を再読み込み"
+  },
+  "switchToEH": {
+    "message": "⇄ E-Hentai へ切替"
+  },
+  "switchToExH": {
+    "message": "⇄ ExHentai へ切替"
+  },
+  "tagQuickFavTitle": {
+    "message": "このタグをお気に入りに追加"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "お気に入りから削除"
+  },
+  "tagQuickBlockTitle": {
+    "message": "このタグをブロック"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "ブロックを解除"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 現在の検索を保存"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "プリセット名を入力して Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "この検索プリセットを削除"
+  },
+  "favCategoryFilterLabel": {
+    "message": "カテゴリ："
+  },
+  "favCategoryUncategorized": {
+    "message": "未分類"
+  },
+  "editFavMetaTitle": {
+    "message": "カテゴリとメモを編集"
+  },
+  "favCategoryPlaceholder": {
+    "message": "カテゴリ名（例：後で読む）"
+  },
+  "favNotePlaceholder": {
+    "message": "メモ（任意）"
+  },
+  "ioScopeTags": {
+    "message": "タグブックマーク"
+  },
+  "ioScopeBlocked": {
+    "message": "ブロックリスト"
+  },
+  "ioScopeGalleries": {
+    "message": "お気に入りギャラリー"
+  },
+  "ioScopeProgress": {
+    "message": "閲覧進捗"
+  },
+  "ioScopeSettings": {
+    "message": "設定と検索プリセット"
   }
 }

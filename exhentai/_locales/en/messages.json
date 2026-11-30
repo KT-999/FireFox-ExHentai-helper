@@ -602,5 +602,86 @@
   },
   "readerTitleZoomReset": {
     "message": "Reset image zoom ({key})"
+  },
+  "enableClickFlip": {
+    "message": "Click Left/Right Side to Flip (Horizontal):"
+  },
+  "readerBrightness": {
+    "message": "Reader Image Brightness (%):"
+  },
+  "keyReload": {
+    "message": "Reload Image"
+  },
+  "resetHotkeysButton": {
+    "message": "Reset Defaults"
+  },
+  "hotkeyConflictWarning": {
+    "message": "⚠ Duplicate hotkeys detected: {keys}"
+  },
+  "readerTitleBrightness": {
+    "message": "Adjust night reading brightness (100% / 85% / 70% / 60%)"
+  },
+  "readerTitleDownloadImage": {
+    "message": "Download current page image"
+  },
+  "readerRetryImageBtn": {
+    "message": "↻ Reload Image"
+  },
+  "switchToEH": {
+    "message": "⇄ Switch to E-Hentai"
+  },
+  "switchToExH": {
+    "message": "⇄ Switch to ExHentai"
+  },
+  "tagQuickFavTitle": {
+    "message": "Quick favorite this tag"
+  },
+  "tagQuickUnfavTitle": {
+    "message": "Remove tag from favorites"
+  },
+  "tagQuickBlockTitle": {
+    "message": "Quick block this tag"
+  },
+  "tagQuickUnblockTitle": {
+    "message": "Unblock this tag"
+  },
+  "saveSearchPresetBtn": {
+    "message": "💾 Save Current Search"
+  },
+  "searchPresetNamePlaceholder": {
+    "message": "Preset name & press Enter..."
+  },
+  "deleteSearchPresetTitle": {
+    "message": "Delete this search preset"
+  },
+  "favCategoryFilterLabel": {
+    "message": "Category:"
+  },
+  "favCategoryUncategorized": {
+    "message": "Uncategorized"
+  },
+  "editFavMetaTitle": {
+    "message": "Edit category & note"
+  },
+  "favCategoryPlaceholder": {
+    "message": "Category (e.g., To Read, Favorites)"
+  },
+  "favNotePlaceholder": {
+    "message": "Note (optional)"
+  },
+  "ioScopeTags": {
+    "message": "Tag Bookmarks"
+  },
+  "ioScopeBlocked": {
+    "message": "Block Lists"
+  },
+  "ioScopeGalleries": {
+    "message": "Favorite Galleries"
+  },
+  "ioScopeProgress": {
+    "message": "Reading Progress"
+  },
+  "ioScopeSettings": {
+    "message": "Settings & Presets"
   }
 }
