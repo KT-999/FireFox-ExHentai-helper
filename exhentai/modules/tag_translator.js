@@ -35,6 +35,8 @@ async function setupInlineUploaderBlockButton() {
         console.warn('[ExH] 無法讀取封鎖上傳者清單:', e);
     }
 
+    if (document.getElementById('exh-inline-block-uploader')) return;
+
     const btn = document.createElement('button');
     btn.id = 'exh-inline-block-uploader';
     btn.type = 'button';
@@ -69,15 +71,30 @@ async function setupInlineUploaderBlockButton() {
     btn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const currentlyBlocked = blockedSet.has(uploaderName);
-        if (currentlyBlocked) {
-            await browser.runtime.sendMessage({ type: 'remove_blocked_uploader', uploader: uploaderName });
-            blockedSet.delete(uploaderName);
-            updateBtnState(false);
-        } else {
-            await browser.runtime.sendMessage({ type: 'add_blocked_uploader', uploader: uploaderName });
-            blockedSet.add(uploaderName);
-            updateBtnState(true);
+        try {
+            const currentlyBlocked = blockedSet.has(uploaderName);
+            if (currentlyBlocked) {
+                const res = await browser.runtime.sendMessage({ type: 'remove_blocked_uploader', uploader: uploaderName });
+                if (res?.success !== false) {
+                    blockedSet.delete(uploaderName);
+                    updateBtnState(false);
+                }
+            } else {
+                const res = await browser.runtime.sendMessage({ type: 'add_blocked_uploader', uploader: uploaderName });
+                if (res?.success !== false) {
+                    blockedSet.add(uploaderName);
+                    updateBtnState(true);
+                }
+            }
+        } catch (err) {
+            console.warn('[ExH] 切換上傳者封鎖狀態失敗:', err);
+        }
+    });
+
+    browser.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.blockedUploaders && btn.isConnected) {
+            blockedSet = new Set(Array.isArray(changes.blockedUploaders.newValue) ? changes.blockedUploaders.newValue : []);
+            updateBtnState(blockedSet.has(uploaderName));
         }
     });
 
@@ -186,24 +203,29 @@ async function runTranslation() {
 
     // 3. 選取頁面上所有的標籤連結
     const tagLinks = taglist.querySelectorAll('a[id^="ta_"]');
+    const tagControlMap = new Map();
 
     // 4. 遍歷所有連結，替換文字內容、標記已收藏並注入 Hover 快捷收藏／封鎖按鈕
     tagLinks.forEach(link => {
         const onclickAttr = link.getAttribute('onclick');
         if (!onclickAttr) return;
 
-        // 從 onclick 屬性中，透過正規表示式提取出原始標籤字串
+        // 從 onclick 屬性中，透過正規表示式提取出原始標籤字串（支援跳脫單引號）
         // 例如：從 "return toggle_tagmenu(440446,'character:minato aqua',this)" 中提取 'character:minato aqua'
-        const match = onclickAttr.match(/'([^']+)'/);
+        const match = onclickAttr.match(/'((?:\\.|[^'\\])*)'/);
         if (!match || !match[1]) return;
 
-        const originalTag = match[1];
+        const originalTag = match[1].replace(/\\'/g, "'").replace(/\\\\/g, '\\');
 
         // 5. 如果這個原始標籤存在於我們的映射表中，就進行替換
         if (translationMap.has(originalTag)) {
             const displayTag = translationMap.get(originalTag);
-            const displayValue = displayTag.includes(':')
-                ? displayTag.substring(displayTag.indexOf(':') + 1).trim()
+            const origColonIdx = originalTag.indexOf(':');
+            const origPrefix = origColonIdx > -1 ? originalTag.slice(0, origColonIdx).trim().toLowerCase() : '';
+            const dispColonIdx = displayTag.indexOf(':');
+            const dispPrefix = dispColonIdx > -1 ? displayTag.slice(0, dispColonIdx).trim().toLowerCase() : '';
+            const displayValue = (origPrefix && dispPrefix === origPrefix)
+                ? displayTag.substring(dispColonIdx + 1).trim()
                 : displayTag.trim();
             if (displayValue) {
                 link.textContent = displayValue;
@@ -236,16 +258,26 @@ async function runTranslation() {
             favBtn.addEventListener('click', async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (savedTagSet.has(originalTag)) {
-                    await browser.runtime.sendMessage({ type: 'delete_saved_tag', tagOriginal: originalTag }).catch(() => {});
-                    savedTagSet.delete(originalTag);
-                    syncFavBtn(false);
-                    applyTagBookmarkVisual(link, false);
-                } else {
-                    await browser.runtime.sendMessage({ type: 'add_saved_tag', tag: originalTag }).catch(() => {});
-                    savedTagSet.add(originalTag);
-                    syncFavBtn(true);
-                    applyTagBookmarkVisual(link, true);
+                if (favBtn.disabled) return;
+                favBtn.disabled = true;
+                try {
+                    if (savedTagSet.has(originalTag)) {
+                        const res = await browser.runtime.sendMessage({ type: 'delete_saved_tag', tagOriginal: originalTag }).catch(() => null);
+                        if (res?.success) {
+                            savedTagSet.delete(originalTag);
+                            syncFavBtn(false);
+                            applyTagBookmarkVisual(link, false);
+                        }
+                    } else {
+                        const res = await browser.runtime.sendMessage({ type: 'add_saved_tag', tag: originalTag }).catch(() => null);
+                        if (res?.success) {
+                            savedTagSet.add(originalTag);
+                            syncFavBtn(true);
+                            applyTagBookmarkVisual(link, true);
+                        }
+                    }
+                } finally {
+                    favBtn.disabled = false;
                 }
             });
 
@@ -264,20 +296,57 @@ async function runTranslation() {
             blockBtn.addEventListener('click', async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (blockedTagSet.has(originalTag)) {
-                    await browser.runtime.sendMessage({ type: 'remove_blocked_tag', tag: originalTag }).catch(() => {});
-                    blockedTagSet.delete(originalTag);
-                    syncBlockBtn(false);
-                } else {
-                    await browser.runtime.sendMessage({ type: 'add_blocked_tag', tag: originalTag }).catch(() => {});
-                    blockedTagSet.add(originalTag);
-                    syncBlockBtn(true);
+                if (blockBtn.disabled) return;
+                blockBtn.disabled = true;
+                try {
+                    if (blockedTagSet.has(originalTag)) {
+                        const res = await browser.runtime.sendMessage({ type: 'remove_blocked_tag', tag: originalTag }).catch(() => null);
+                        if (res?.success) {
+                            blockedTagSet.delete(originalTag);
+                            syncBlockBtn(false);
+                        }
+                    } else {
+                        const res = await browser.runtime.sendMessage({ type: 'add_blocked_tag', tag: originalTag }).catch(() => null);
+                        if (res?.success) {
+                            blockedTagSet.add(originalTag);
+                            syncBlockBtn(true);
+                        }
+                    }
+                } finally {
+                    blockBtn.disabled = false;
                 }
             });
 
             actionsSpan.appendChild(favBtn);
             actionsSpan.appendChild(blockBtn);
             parentDiv.appendChild(actionsSpan);
+            tagControlMap.set(originalTag, { link, syncFavBtn, syncBlockBtn });
+        }
+    });
+
+    browser.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (changes.savedTags) {
+            savedTagSet.clear();
+            const updatedTags = Array.isArray(changes.savedTags.newValue) ? changes.savedTags.newValue : [];
+            for (const t of updatedTags) {
+                if (t?.original) savedTagSet.add(t.original);
+            }
+            for (const [orig, ctrl] of tagControlMap.entries()) {
+                if (!ctrl.link.isConnected) continue;
+                const isSaved = savedTagSet.has(orig);
+                ctrl.syncFavBtn(isSaved);
+                applyTagBookmarkVisual(ctrl.link, isSaved);
+            }
+        }
+        if (changes.blockedTags) {
+            blockedTagSet.clear();
+            const updatedBlocked = Array.isArray(changes.blockedTags.newValue) ? changes.blockedTags.newValue : [];
+            for (const t of updatedBlocked) blockedTagSet.add(t);
+            for (const [orig, ctrl] of tagControlMap.entries()) {
+                if (!ctrl.link.isConnected) continue;
+                ctrl.syncBlockBtn(blockedTagSet.has(orig));
+            }
         }
     });
 

@@ -47,11 +47,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             });
         });
 
-        // 監聽語言變更以重新本地化頁面
-        document.addEventListener('languageChanged', async () => {
-            await loadLocaleMessages();
+        // 監聽語言變更以重新本地化頁面（loadLocaleMessages 已由 settings.js 完成）
+        document.addEventListener('languageChanged', () => {
             initAuth();
-            document.getElementById('tag-search-input').placeholder = getMessage('searchTagsPlaceholder');
             renderBlockedUploaders();
             renderBlockedTags();
             const activeTab = document.querySelector('.tab-btn.active')?.dataset?.tab;

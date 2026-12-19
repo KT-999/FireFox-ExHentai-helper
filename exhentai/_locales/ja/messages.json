@@ -52,11 +52,11 @@
     "description": "最大履歴数のラベル。"
   },
   "fitToWindow": {
-    "message": "画像をウィンドウに合わせる (水平モード)：",
+    "message": "画像をウィンドウに合わせる：",
     "description": "画像をウィンドウに合わせるチェックボックスのラベル。"
   },
   "hidePreviewBar": {
-    "message": "プレビューバーを非表示 (水平モード)：",
+    "message": "下部コントロール／プレビューバーを隠す：",
     "description": "プレビューバーを非表示にするチェックボックスのラベル。"
   },
   "themeMode": {
@@ -76,7 +76,7 @@
     "description": "ダークテーマのオプション。"
   },
   "uiLanguage": {
-    "message": "UI Language:",
+    "message": "表示言語 (UI Language)：",
     "description": "UI言語選択のラベル。"
   },
   "langSystem": {
@@ -261,7 +261,7 @@
     "description": "検索ページで保存済みタグバーを切り替えるリンク。"
   },
   "importPlaceholder": {
-    "message": "エクスポートされたi18n JSONコンテンツをここに貼り付けてください...",
+    "message": "エクスポートしたバックアップJSONをここに貼り付け...",
     "description": "インポートテキストエリアのプレースホルダーテキスト。"
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "インポート後の成功メッセージ。"
   },
   "importSuccessAddOnly": {
-    "message": "✅ インポート完了！{addedCount}件の新しいタグを追加しました。",
+    "message": "✅ インポート完了！{addedCount} 件のデータを追加しました。",
     "description": "タグのみを追加した場合の成功メッセージ。"
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ インポート完了！{updatedCount}件のカスタム名を更新しました。",
+    "message": "✅ インポート完了！{updatedCount} 件のデータを更新しました。",
     "description": "タグのみを更新した場合の成功メッセージ。"
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "有効なデータが見つからない場合のエラーメッセージ。"
   },
   "importErrorNoAction": {
-    "message": "ℹ️ 操作は不要です。インポートされたすべてのタグは既存のデータと一致します。",
+    "message": "ℹ️ 操作不要です。インポート内容は既存データと一致しています。",
     "description": "変更が行われなかった場合のメッセージ。"
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "タグのインポート/エクスポートページのタイトル。"
   },
   "exportHeader": {
-    "message": "ブックマークをエクスポート",
+    "message": "ブックマークと設定のエクスポート",
     "description": "エクスポートセクションのヘッダー。"
   },
   "exportDescription": {
-    "message": "下のボタンをクリックして、保存されているすべてのブックマークのデータを生成します。バックアップしたり、他のデバイスでインポートしたりできます。",
+    "message": "選択したタグブックマーク、ブロックリスト、お気に入りギャラリー、読書進捗、設定のバックアップを生成します。JSONのコピーまたはファイル保存が可能です。",
     "description": "エクスポート機能の説明。"
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "クリップボードへのコピー成功後のメッセージ。"
   },
   "importHeader": {
-    "message": "ブックマークをインポート",
+    "message": "ブックマークと設定のインポート",
     "description": "インポートセクションのヘッダー。"
   },
   "importDescription": {
-    "message": "以前にエクスポートしたJSONデータを下のフィールドに貼り付け、「インポート」をクリックしてください。新しいブックマークが追加され、既存のものが更新されます。",
+    "message": "エクスポートしたバックアップJSONを貼り付けて「インポート」をクリックするか、.jsonファイルを選択して統合します。",
     "description": "インポート機能の説明。"
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "設定と検索プリセット"
+  },
+  "readerJumpPageTitle": {
+    "message": "クリックしてページ番号へ移動"
+  },
+  "readerPreloadPrev": {
+    "message": "前 {count}"
+  },
+  "readerPreloadNext": {
+    "message": "次 {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "{page} ページ"
+  },
+  "readerReloading": {
+    "message": "再読み込み中..."
+  },
+  "readerErrImageNotFound": {
+    "message": "画像リンクが見つかりません"
+  },
+  "readerErrReloadFailed": {
+    "message": "画像の再読み込みに失敗しました"
+  },
+  "readerErrLoadFailed": {
+    "message": "読み込み中にエラーが発生しました"
+  },
+  "gridBackToTopTitle": {
+    "message": "トップへ戻る"
   }
 }

@@ -52,11 +52,11 @@
     "description": "Beschriftung für die maximale Anzahl von Verlaufseinträgen."
   },
   "fitToWindow": {
-    "message": "Bild an Fenster anpassen (Horizontal):",
+    "message": "Bild an Fenster anpassen:",
     "description": "Beschriftung für die Option 'An Fenster anpassen'."
   },
   "hidePreviewBar": {
-    "message": "Vorschau-Leiste ausblenden (Horizontal):",
+    "message": "Untere Steuer-/Vorschauleiste ausblenden:",
     "description": "Beschriftung für die Option 'Vorschau-Leiste ausblenden'."
   },
   "themeMode": {
@@ -76,7 +76,7 @@
     "description": "Option für das dunkle Thema."
   },
   "uiLanguage": {
-    "message": "UI Language:",
+    "message": "Oberflächensprache (UI Language):",
     "description": "Beschriftung für die Sprachauswahl."
   },
   "langSystem": {
@@ -261,7 +261,7 @@
     "description": "Link zum Umschalten der Leiste für gespeicherte Tags auf Suchseiten."
   },
   "importPlaceholder": {
-    "message": "Fügen Sie hier den exportierten i18n-JSON-Inhalt ein...",
+    "message": "Exportiertes Backup-JSON hier einfügen...",
     "description": "Platzhaltertext für das Import-Textfeld."
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "Erfolgsmeldung nach dem Import."
   },
   "importSuccessAddOnly": {
-    "message": "✅ Import abgeschlossen! {addedCount} neue Tags hinzugefügt.",
+    "message": "✅ Import abgeschlossen! {addedCount} Einträge hinzugefügt.",
     "description": "Erfolgsmeldung, wenn nur Tags hinzugefügt wurden."
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ Import abgeschlossen! {updatedCount} benutzerdefinierte Namen aktualisiert.",
+    "message": "✅ Import abgeschlossen! {updatedCount} Einträge aktualisiert.",
     "description": "Erfolgsmeldung, wenn nur Tags aktualisiert wurden."
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "Fehlermeldung, wenn keine gültigen Daten gefunden wurden."
   },
   "importErrorNoAction": {
-    "message": "ℹ️ Keine Aktion erforderlich. Alle importierten Tags stimmen mit den vorhandenen Daten überein.",
+    "message": "ℹ️ Keine Aktion erforderlich. Alle Daten stimmen bereits überein.",
     "description": "Meldung, wenn keine Änderungen vorgenommen wurden."
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "Der Titel für die Seite zum Importieren/Exportieren von Tags."
   },
   "exportHeader": {
-    "message": "Lesezeichen exportieren",
+    "message": "Lesezeichen & Einstellungen exportieren",
     "description": "Kopfzeile für den Exportbereich."
   },
   "exportDescription": {
-    "message": "Klicken Sie auf die Schaltfläche unten, um Daten für alle Ihre gespeicherten Lesezeichen zu generieren. Sie können diese sichern oder auf einem anderen Gerät importieren.",
+    "message": "Erstellt ein Backup der ausgewählten Tag-Lesezeichen, Sperrlisten, Favoriten, Lesefortschritte und Einstellungen zum Kopieren oder Herunterladen.",
     "description": "Beschreibung der Exportfunktionalität."
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "Erfolgsmeldung nach dem Kopieren in die Zwischenablage."
   },
   "importHeader": {
-    "message": "Lesezeichen importieren",
+    "message": "Lesezeichen & Einstellungen importieren",
     "description": "Kopfzeile für den Importbereich."
   },
   "importDescription": {
-    "message": "Fügen Sie die zuvor exportierten JSON-Daten in das Feld unten ein und klicken Sie auf 'Importieren'. Dadurch werden neue Lesezeichen hinzugefügt und vorhandene aktualisiert.",
+    "message": "Exportiertes Backup-JSON unten einfügen und auf „Importieren“ klicken oder eine lokale .json-Datei auswählen.",
     "description": "Beschreibung der Importfunktionalität."
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "Einstellungen & Vorlagen"
+  },
+  "readerJumpPageTitle": {
+    "message": "Klicken, um zur Seite zu springen"
+  },
+  "readerPreloadPrev": {
+    "message": "Zurück {count}"
+  },
+  "readerPreloadNext": {
+    "message": "Vor {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "Seite {page}"
+  },
+  "readerReloading": {
+    "message": "Wird neu geladen..."
+  },
+  "readerErrImageNotFound": {
+    "message": "Bildlink nicht gefunden"
+  },
+  "readerErrReloadFailed": {
+    "message": "Neuladen des Bildes fehlgeschlagen"
+  },
+  "readerErrLoadFailed": {
+    "message": "Fehler beim Laden des Bildes"
+  },
+  "gridBackToTopTitle": {
+    "message": "Nach oben"
   }
 }

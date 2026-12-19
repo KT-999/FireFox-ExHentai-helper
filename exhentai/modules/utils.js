@@ -80,8 +80,15 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
             });
             if (response.ok) {
                 const data = await response.json();
-                const i3Html = data?.i3 || '';
-                const apiImgSrc = getFirstMatch(i3Html, /src=["']([^"']+)["']/i) || (typeof data?.i === 'string' && data.i.startsWith('http') ? data.i : null);
+                const i3Html = typeof data?.i3 === 'string' ? data.i3 : '';
+                let apiImgSrc = null;
+                if (i3Html) {
+                    const i3Doc = domParser.parseFromString(i3Html, 'text/html');
+                    apiImgSrc = i3Doc.querySelector('#img, img')?.getAttribute('src') || null;
+                }
+                if (!apiImgSrc && typeof data?.i === 'string' && /^https?:\/\//i.test(data.i)) {
+                    apiImgSrc = data.i;
+                }
                 if (apiImgSrc) {
                     imgElement.src = apiImgSrc;
                     return true;
@@ -103,12 +110,44 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
     }
 }
 
+/**
+ * 驗證網址是否為合法的 ExHentai / E-Hentai（或本機測試環境）HTTP(S) 網址
+ * @param {unknown} rawUrl - 待驗證的網址
+ * @returns {string} 驗證通過的網址，否則回傳空字串
+ */
+export function sanitizeSafeGalleryUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+        const host = parsed.hostname.toLowerCase();
+        const isTrusted =
+            host === 'exhentai.org' || host.endsWith('.exhentai.org') ||
+            host === 'e-hentai.org' || host.endsWith('.e-hentai.org') ||
+            host === '127.0.0.1' || host === 'localhost';
+        return isTrusted ? parsed.href : '';
+    } catch {
+        return '';
+    }
+}
+
 export function parseImageUrlFromStyle(styleString) {
-    const match = styleString.match(/url\("?(.+?)"?\)/);
+    if (typeof styleString !== 'string' || !styleString) return null;
+    const match = styleString.match(/url\(\s*['"]?(.+?)['"]?\s*\)/);
     return match ? match[1] : null;
 }
 
 let cachedI18nMessages = null;
+
+if (typeof browser !== 'undefined' && browser.storage && browser.storage.onChanged) {
+    browser.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes.uiLanguage) {
+            cachedI18nMessages = null;
+        }
+    });
+}
 
 /**
  * 從背景腳本取得多語系字串
@@ -116,8 +155,16 @@ let cachedI18nMessages = null;
  * @returns {Promise<Object<string, string>>}
  */
 export async function getI18nMessages(keys = 'all') {
-    if (cachedI18nMessages && (keys === 'all' || !keys)) {
-        return cachedI18nMessages;
+    if (cachedI18nMessages) {
+        if (keys === 'all' || !keys) {
+            return cachedI18nMessages;
+        }
+        const reqKeys = Array.isArray(keys) ? keys : [keys];
+        if (reqKeys.every(k => Object.prototype.hasOwnProperty.call(cachedI18nMessages, k))) {
+            const subset = {};
+            for (const k of reqKeys) subset[k] = cachedI18nMessages[k];
+            return subset;
+        }
     }
     try {
         const response = await browser.runtime.sendMessage({

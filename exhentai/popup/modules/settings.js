@@ -25,9 +25,13 @@ const toggleReaderModeSettings = (mode) => {
         brightnessRow.style.display = isCustomReader ? 'flex' : 'none';
     }
 
+    const hidePreviewRow = document.getElementById('hide-preview-bar')?.parentElement;
+    if (hidePreviewRow) {
+        hidePreviewRow.style.display = isCustomReader ? 'flex' : 'none';
+    }
+
     const horizontalSettings = [
         document.getElementById('preload-count')?.parentElement,
-        document.getElementById('hide-preview-bar')?.parentElement,
         document.getElementById('double-page-mode')?.parentElement,
         document.getElementById('enable-wheel-flip')?.parentElement,
         document.getElementById('enable-click-flip')?.parentElement,
@@ -55,7 +59,7 @@ const showSaveFeedback = (isLanguageChange = false) => {
     clearTimeout(statusTimeout);
 
     const messageKey = isLanguageChange ? "saveSettingsSuccessLang" : "saveSettingsSuccess";
-    statusMessage.textContent = `✓ ${getMessage(messageKey)}`;
+    statusMessage.textContent = getMessage(messageKey);
     statusMessage.style.color = '#28a745';
 
     statusTimeout = setTimeout(() => {
@@ -74,9 +78,19 @@ const handleSettingChange = async (event) => {
         case 'checkbox':
             value = element.checked;
             break;
-        case 'number':
-            value = parseInt(element.value, 10);
+        case 'number': {
+            let parsed = parseInt(element.value, 10);
+            const minVal = element.min !== '' ? parseInt(element.min, 10) : null;
+            const maxVal = element.max !== '' ? parseInt(element.max, 10) : null;
+            if (Number.isNaN(parsed)) {
+                return;
+            }
+            if (minVal !== null && parsed < minVal) parsed = minVal;
+            if (maxVal !== null && parsed > maxVal) parsed = maxVal;
+            value = parsed;
+            element.value = String(parsed);
             break;
+        }
         default:
             value = element.value;
             break;
@@ -110,7 +124,8 @@ const handleSettingChange = async (event) => {
     } catch (error) {
         console.error(`儲存設定 ${key} 時發生錯誤:`, error);
         const statusMessage = document.getElementById('status-message');
-        statusMessage.textContent = `✗ ${getMessage("saveSettingsError")}`;
+        clearTimeout(statusTimeout);
+        statusMessage.textContent = getMessage("saveSettingsError");
         statusMessage.style.color = '#dc3545';
     }
 };

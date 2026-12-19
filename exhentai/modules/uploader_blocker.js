@@ -27,7 +27,7 @@ function shouldBlockContainer(itemContainer, blockedUploadersSet, blockedTagsSet
     }
 
     if (blockedTagsSet.size > 0) {
-        const tagNodes = itemContainer.querySelectorAll('.gt[title], .gtl[title]');
+        const tagNodes = itemContainer.querySelectorAll('.gt[title], .gtl[title], .gtw[title]');
         for (const tagNode of tagNodes) {
             const rawTitle = (tagNode.getAttribute('title') || '').trim();
             if (rawTitle && blockedTagsSet.has(rawTitle)) {
@@ -115,7 +115,9 @@ function handleUploaderBlockedMessage(message) {
 
             // 策略 0: 若直接對著 /uploader/* 連結點擊右鍵，直接從路徑解析名稱
             if (targetPath.startsWith('/uploader/')) {
-                const directUploader = decodeURIComponent(targetPath.substring('/uploader/'.length)).trim();
+                const directUploader = decodeURIComponent(targetPath.substring('/uploader/'.length))
+                    .replace(/\+/g, ' ')
+                    .trim();
                 if (directUploader) {
                     return Promise.resolve({ uploader: directUploader });
                 }
@@ -168,6 +170,7 @@ function handleUploaderBlockedMessage(message) {
 
 export async function initUploaderBlocker() {
     if (hasInitializedBlocker) return;
+    hasInitializedBlocker = true;
 
     console.log('[ExH] 啟動上傳者與標籤封鎖模組...');
 
@@ -194,9 +197,8 @@ export async function initUploaderBlocker() {
                 syncBlockingState(currentBlockedUploaders, currentBlockedTags);
             }
         });
-
-        hasInitializedBlocker = true;
     } catch (error) {
+        hasInitializedBlocker = false;
         console.error('[ExH] 載入封鎖清單時發生錯誤:', error);
     }
 }

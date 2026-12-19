@@ -2,14 +2,36 @@
 
 let messages = {};
 let fallbackMessages = {};
+let uiLocaleGeneration = 0;
 
 const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh_TW', 'es', 'ja', 'ko', 'de', 'fr', 'pt_BR', 'ru']);
+
+/**
+ * 將語系代碼轉換為依優先順序嘗試的 _locales 資料夾清單（支援 zh_* -> zh_TW 與 pt_* -> pt_BR）
+ * @param {string} rawLang - 語系代碼
+ * @returns {string[]}
+ */
+const buildUiLocaleCandidates = (rawLang) => {
+    const locale = String(rawLang || 'en').replace('-', '_');
+    const base = locale.split('_')[0].toLowerCase();
+    const candidates = [locale];
+    if (base === 'zh' && locale !== 'zh_TW') {
+        candidates.push('zh_TW');
+    } else if (base === 'pt' && locale !== 'pt_BR') {
+        candidates.push('pt_BR');
+    } else if (base && base !== locale) {
+        candidates.push(base);
+    }
+    return candidates;
+};
 
 export const getMessage = (key, substitutions) => {
     let message = messages[key]?.message || fallbackMessages[key]?.message || key;
     if (substitutions) {
         for (const subKey in substitutions) {
-            message = message.replace(`{${subKey}}`, substitutions[subKey]);
+            if (Object.prototype.hasOwnProperty.call(substitutions, subKey)) {
+                message = message.replaceAll(`{${subKey}}`, () => String(substitutions[subKey]));
+            }
         }
     }
     return message;
@@ -39,6 +61,7 @@ export const localizePage = () => {
 };
 
 export const loadLocaleMessages = async () => {
+    const currentGen = ++uiLocaleGeneration;
     const stored = await browser.storage.local.get('uiLanguage');
     let uiLanguage = stored.uiLanguage;
     if (!uiLanguage || !VALID_UI_LANGUAGES.has(uiLanguage)) {
@@ -52,40 +75,36 @@ export const loadLocaleMessages = async () => {
     if (lang === 'auto') {
         lang = browser.i18n.getUILanguage() || 'en';
     }
-    const locale = lang.replace('-', '_');
 
-    try {
-        const enUrl = browser.runtime.getURL('_locales/en/messages.json');
-        const enRes = await fetch(enUrl);
-        if (enRes.ok) {
-            fallbackMessages = await enRes.json();
+    if (Object.keys(fallbackMessages).length === 0) {
+        try {
+            const enUrl = browser.runtime.getURL('_locales/en/messages.json');
+            const enRes = await fetch(enUrl);
+            if (enRes.ok) {
+                fallbackMessages = await enRes.json();
+            }
+        } catch (e) {
+            console.warn('[UI] Failed to load fallback en messages:', e);
         }
-    } catch (e) {
-        console.warn('[UI] Failed to load fallback en messages:', e);
     }
 
-    try {
-        const localeUrl = browser.runtime.getURL(`_locales/${locale}/messages.json`);
-        const response = await fetch(localeUrl);
-        if (!response.ok) throw new Error(`Locale ${locale} not found, falling back to base language or en`);
-        messages = await response.json();
-    } catch (e) {
-        const baseLang = locale.split('_')[0];
-        let loadedBase = false;
-        if (baseLang && baseLang !== locale) {
-            try {
-                const baseUrl = browser.runtime.getURL(`_locales/${baseLang}/messages.json`);
-                const baseRes = await fetch(baseUrl);
-                if (baseRes.ok) {
-                    messages = await baseRes.json();
-                    loadedBase = true;
-                }
-            } catch (_) {}
-        }
-        if (!loadedBase) {
-            messages = fallbackMessages;
-        }
+    let loadedMessages = null;
+    for (const candidate of buildUiLocaleCandidates(lang)) {
+        try {
+            const localeUrl = browser.runtime.getURL(`_locales/${candidate}/messages.json`);
+            const response = await fetch(localeUrl);
+            if (response.ok) {
+                loadedMessages = await response.json();
+                break;
+            }
+        } catch (_) {}
     }
+
+    if (currentGen !== uiLocaleGeneration) {
+        return messages;
+    }
+
+    messages = loadedMessages || fallbackMessages;
     localizePage();
     return messages;
 };

@@ -3,12 +3,14 @@
  * - 修正：使用 MutationObserver 來等待「返回目錄」連結出現，徹底解決因頁面載入延遲導致返回功能失效的競速條件問題。
  * - 新增：使用 sessionStorage 進行防禦性初始化，儲存「返回目錄」連結以應對因網站不穩定造成的頁面重整。
  */
-import { fetchAndParsePage, getI18nMessages } from './utils.js';
+import { fetchAndParsePage, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
 
 const THEME_STYLE_ID = 'exh-helper-theme-style';
 const SESSION_STORAGE_KEY_PREFIX = 'exh_backToGalleryUrl_';
 let hasInitializedReader = false;
 let currentReaderMode = null;
+const INITIAL_ENTRY_PAGE_URL = window.location.origin + window.location.pathname;
+let modeSwitchPromise = Promise.resolve();
 
 async function importReaderModuleWithRetry(moduleName, modulePath, { retries = 1, retryDelayMs = 300 } = {}) {
     for (let attempt = 1; attempt <= retries + 1; attempt += 1) {
@@ -39,15 +41,22 @@ function waitForElement(selector, timeout = 10000) {
             resolve(element);
             return;
         }
+        let timeoutId = null;
         const observer = new MutationObserver((mutations, obs) => {
             const foundElement = document.querySelector(selector);
             if (foundElement) {
+                if (timeoutId) clearTimeout(timeoutId);
                 obs.disconnect();
                 resolve(foundElement);
             }
         });
-        observer.observe(document.body, { childList: true, subtree: true });
-        setTimeout(() => {
+        const observeRoot = document.body || document.documentElement;
+        if (!observeRoot) {
+            reject(new Error(`無法觀察 DOM 以尋找 "${selector}"。`));
+            return;
+        }
+        observer.observe(observeRoot, { childList: true, subtree: true });
+        timeoutId = setTimeout(() => {
             observer.disconnect();
             reject(new Error(`等待元素 "${selector}" 超時 (${timeout}ms)。`));
         }, timeout);
@@ -82,8 +91,8 @@ export function buildOrderedMasterList() {
 
     // 依網址末尾的實際圖片頁碼 (-1, -2, ...) 進行排序，確保絕對不會錯位
     allLinks.sort((a, b) => {
-        const matchA = a.match(/-(\d+)$/);
-        const matchB = b.match(/-(\d+)$/);
+        const matchA = a.match(/-(\d+)(?:[/?#]|$)/);
+        const matchB = b.match(/-(\d+)(?:[/?#]|$)/);
         const numA = matchA ? parseInt(matchA[1], 10) : 0;
         const numB = matchB ? parseInt(matchB[1], 10) : 0;
         return numA - numB;
@@ -157,7 +166,7 @@ async function ensurePagesAreIndexed(galleryId, pagesToCheck, baseGalleryUrl) {
 
             const doc = await fetchAndParsePage(galleryPageUrl.href);
             if (doc) {
-                const links = Array.from(doc.querySelectorAll('#gdt a, #gdc a')).map(a => a.href);
+                const links = Array.from(doc.querySelectorAll('#gdt a[href*="/s/"]')).map(a => a.href);
                 if (links.length > 0) {
                     localIndexed.set(pageIndex, links);
                     await browser.runtime.sendMessage({ type: 'set_page_links', galleryId, pageIndex, links }).catch(() => {});
@@ -205,27 +214,30 @@ async function runReader() {
     }
 
     try {
-        // *** 修改重點 1：防禦性讀取 ***
-        // 嘗試從當前 URL 解析圖庫 ID，並從 sessionStorage 恢復返回連結，以應對頁面意外重整。
-        const pathMatch = window.location.pathname.match(/\/(\d+)-\d+$/);
+        // *** 修改重點 1：防禦性讀取（必須驗證網址防止同源 sessionStorage 汙染 XSS） ***
+        const pathMatch = window.location.pathname.match(/\/(\d+)-(\d+)\/?$/);
         const galleryIdFromPath = pathMatch ? pathMatch[1] : null;
+        const activePageNumFromPath = pathMatch ? parseInt(pathMatch[2], 10) : null;
         if (galleryIdFromPath) {
             const sessionKey = `${SESSION_STORAGE_KEY_PREFIX}${galleryIdFromPath}`;
-            const storedUrl = sessionStorage.getItem(sessionKey);
+            const storedUrl = sanitizeSafeGalleryUrl(sessionStorage.getItem(sessionKey));
             if (storedUrl) {
                 console.log(`[ExH] 防禦性初始化：從 sessionStorage 恢復返回連結: ${storedUrl}`);
                 window.navigationContext.backToGalleryUrl = storedUrl;
             }
         }
 
-        // 等待關鍵元素載入
-        const initialImgEl = await waitForElement('#img', 5000);
-        const backToGalleryLink = await waitForElement('.sb a[href*="/g/"]', 10000);
+        // 等待關鍵元素載入（首圖逾時不中斷整個閱讀器，確保破圖時仍可使用換線重載與跳頁）
+        const initialImgEl = await waitForElement('#img', 6000).catch(() => document.getElementById('img'));
+        const backToGalleryLink = await waitForElement('.sb a[href*="/g/"], #i5 a[href*="/g/"], #i6 a[href*="/g/"]', 10000);
+        const safeBackHref = sanitizeSafeGalleryUrl(backToGalleryLink.href);
+        if (!safeBackHref) {
+            throw new Error('返回畫廊連結未通過安全驗證。');
+        }
 
         // *** 修改重點 2：權威性寫入 ***
-        // 從頁面元素獲取最準確的連結，並更新記憶體和 sessionStorage
-        window.navigationContext.backToGalleryUrl = backToGalleryLink.href;
-        const galleryUrl = new URL(backToGalleryLink.href);
+        window.navigationContext.backToGalleryUrl = safeBackHref;
+        const galleryUrl = new URL(safeBackHref);
         const galleryId = galleryUrl.pathname.match(/\/g\/(\d+)\//)?.[1];
 
         if (!galleryId) {
@@ -234,7 +246,7 @@ async function runReader() {
 
         // 將最正確的連結儲存到 sessionStorage
         const sessionKey = `${SESSION_STORAGE_KEY_PREFIX}${galleryId}`;
-        sessionStorage.setItem(sessionKey, backToGalleryLink.href);
+        sessionStorage.setItem(sessionKey, safeBackHref);
 
         window.navigationContext.galleryId = galleryId;
         if (!window.navigationContext.indexedPages) {
@@ -244,9 +256,9 @@ async function runReader() {
             window.navigationContext.preloadedPages = new Map();
         }
 
-        // 將當前頁面已載入的 #img 直接寫入本地與背景快取，省去第一次載入當前頁的重抓請求
-        if (initialImgEl && initialImgEl.src) {
-            const cleanCurrentUrl = window.location.origin + window.location.pathname;
+        // 僅在尚未翻頁（URL 與初始載入頁一致）時，將原始 #img 寫入快取，避免切換閱讀模式時快取汙染
+        const cleanCurrentUrl = window.location.origin + window.location.pathname;
+        if (initialImgEl && initialImgEl.src && cleanCurrentUrl === INITIAL_ENTRY_PAGE_URL) {
             window.navigationContext.preloadedPages.set(cleanCurrentUrl, initialImgEl.src);
             browser.runtime.sendMessage({
                 type: 'cache_image',
@@ -267,42 +279,72 @@ async function runReader() {
             throw new Error('無法讀取圖庫頁面資訊。');
         }
 
+        const initialLinks = Array.from(galleryPageDoc.querySelectorAll('#gdt a[href*="/s/"]')).map(a => a.href);
+        const gpcTextRaw = galleryPageDoc.querySelector('p.gpc')?.textContent || '';
+        const gpcRangeMatch = gpcTextRaw.match(/Showing\s+([\d,]+)\s*-\s*([\d,]+)/i);
+        let detectedPerPage = (currentGalleryPageIndex === 0 && initialLinks.length > 0)
+            ? initialLinks.length
+            : (initialLinks.length >= 20 ? initialLinks.length : 40);
+        if (currentGalleryPageIndex > 0 && gpcRangeMatch) {
+            const startNum = parseInt(gpcRangeMatch[1].replace(/,/g, ''), 10);
+            if (Number.isFinite(startNum) && startNum > 1) {
+                const computed = Math.round((startNum - 1) / currentGalleryPageIndex);
+                if (computed > 0) detectedPerPage = computed;
+            }
+        }
+        window.navigationContext.imagesPerIndexPage = detectedPerPage;
+
         let galleryData = await browser.runtime.sendMessage({ type: 'get_gallery_data', galleryId });
         if (!galleryData || galleryData.totalPages === null) {
-            const gpcText = galleryPageDoc.querySelector('p.gpc')?.textContent || '';
-            const totalImagesMatch = gpcText.match(/of ([\d,]+)/);
-            const totalImages = totalImagesMatch ? parseInt(totalImagesMatch[1].replace(/,/g, ''), 10) : 0;
-            const paginationTable = galleryPageDoc.querySelector('.ptb');
-            const pageLinks = paginationTable ? paginationTable.querySelectorAll('td a') : [];
+            const totalImagesMatch = gpcTextRaw.match(/of\s+([\d,]+)/i);
+            let totalImages = totalImagesMatch ? parseInt(totalImagesMatch[1].replace(/,/g, ''), 10) : 0;
+            if (!totalImages) {
+                const snText = document.querySelector('.sn div, #i2 .sn')?.textContent || '';
+                const snMatch = snText.match(/\/\s*([\d,]+)/);
+                if (snMatch) {
+                    totalImages = parseInt(snMatch[1].replace(/,/g, ''), 10) || 0;
+                }
+            }
+            const pageLinks = galleryPageDoc.querySelectorAll('.ptb td a, .ptt td a');
             const pageNumbers = Array.from(pageLinks).map(a => parseInt(a.textContent, 10)).filter(n => !isNaN(n));
-            const totalPages = pageNumbers.length > 0 ? Math.max(...pageNumbers) : 1;
+            const fallbackTotalPages = (totalImages > 0 && detectedPerPage > 0)
+                ? Math.max(1, Math.ceil(totalImages / detectedPerPage))
+                : 1;
+            const totalPages = pageNumbers.length > 0 ? Math.max(...pageNumbers) : fallbackTotalPages;
             await browser.runtime.sendMessage({ type: 'set_gallery_metadata', galleryId, totalPages, totalImages });
             galleryData = { ...galleryData, totalPages, totalImages, pages: {} };
         }
         window.navigationContext.totalGalleryPages = galleryData.totalPages;
         window.navigationContext.totalImageCount = galleryData.totalImages;
 
-        const initialLinks = Array.from(galleryPageDoc.querySelectorAll('#gdt a, #gdc a')).map(a => a.href);
-        window.navigationContext.imagesPerIndexPage = initialLinks.length > 0 ? initialLinks.length : 40;
+        // 若使用者已翻頁至其他圖庫分頁（例如切換水平／垂直閱讀模式時），同步確保當前網址所屬分頁亦被索引
+        if (activePageNumFromPath && activePageNumFromPath > 0 && detectedPerPage > 0) {
+            const activeGalleryPageIdx = Math.min(
+                Math.max(0, galleryData.totalPages - 1),
+                Math.floor((activePageNumFromPath - 1) / detectedPerPage)
+            );
+            window.navigationContext.currentGalleryPageIndex = activeGalleryPageIdx;
+        }
 
         // 直接寫入當前已抓取的圖庫分頁，避免重複網路請求
         if (initialLinks.length > 0) {
-            window.navigationContext.indexedPages.set(currentGalleryPageIndex, initialLinks);
+            const fetchedPageIdx = parseInt(galleryUrl.searchParams.get('p') || '0', 10);
+            window.navigationContext.indexedPages.set(fetchedPageIdx, initialLinks);
             await browser.runtime.sendMessage({
                 type: 'set_page_links',
                 galleryId,
-                pageIndex: currentGalleryPageIndex,
+                pageIndex: fetchedPageIdx,
                 links: initialLinks
             }).catch(() => {});
         }
 
-        await ensurePagesAreIndexed(galleryId, [currentGalleryPageIndex], cleanBaseGalleryUrl.href);
+        await ensurePagesAreIndexed(galleryId, [window.navigationContext.currentGalleryPageIndex], cleanBaseGalleryUrl.href);
         window.navigationContext.masterList = buildOrderedMasterList();
 
         if (!hasBoundUnloadListener) {
             window.addEventListener('beforeunload', () => {
                 if (window.navigationContext.galleryId) {
-                    browser.runtime.sendMessage({ type: 'clear_gallery_cache', galleryId: window.navigationContext.galleryId });
+                    browser.runtime.sendMessage({ type: 'clear_gallery_cache', galleryId: window.navigationContext.galleryId }).catch(() => {});
                 }
             });
             hasBoundUnloadListener = true;
@@ -314,15 +356,16 @@ async function runReader() {
             console.log('[ExH] 啟用垂直捲動模式 (漸進式載入)。');
             const verticalModule = await importReaderModuleWithRetry('reader_vertical', 'modules/reader_vertical.js', { retries: 1 });
             if (verticalModule) {
-                verticalModule.initVerticalReader(ensurePagesAreIndexed);
+                await verticalModule.initVerticalReader(ensurePagesAreIndexed);
                 currentReaderMode = 'vertical';
             }
         } else if (window.scriptSettings.readerMode === 'horizontal') {
             console.log('[ExH] 啟用水平滑動模式。');
             const indexWindowRadius = 1;
             const pagesToIndex = [];
+            const activeCenterIdx = window.navigationContext.currentGalleryPageIndex;
             for (let i = -indexWindowRadius; i <= indexWindowRadius; i++) {
-                const pageIndex = currentGalleryPageIndex + i;
+                const pageIndex = activeCenterIdx + i;
                 if (pageIndex >= 0 && pageIndex < galleryData.totalPages && !pagesToIndex.includes(pageIndex)) {
                     pagesToIndex.push(pageIndex);
                 }
@@ -331,7 +374,7 @@ async function runReader() {
             window.navigationContext.masterList = buildOrderedMasterList();
             const horizontalModule = await importReaderModuleWithRetry('reader_horizontal', 'modules/reader_horizontal.js', { retries: 1 });
             if (horizontalModule) {
-                horizontalModule.initHorizontalReader(ensurePagesAreIndexed);
+                await horizontalModule.initHorizontalReader(ensurePagesAreIndexed);
                 currentReaderMode = 'horizontal';
             }
         }
@@ -344,39 +387,47 @@ async function runReader() {
 export function initReader() {
     if (hasInitializedReader) {
         console.warn('[ExH] 閱讀器模組已初始化，跳過重複執行。');
-        return;
+        return modeSwitchPromise;
     }
     hasInitializedReader = true;
-    runReader();
+    modeSwitchPromise = runReader();
+    return modeSwitchPromise;
 }
 
 export async function switchReaderMode(newMode) {
-    if (!hasInitializedReader) {
+    const runSwitch = async () => {
+        if (!hasInitializedReader) {
+            hasInitializedReader = true;
+            window.scriptSettings.readerMode = newMode;
+            await runReader();
+            return;
+        }
+
+        if (newMode === currentReaderMode) return;
+
+        if (currentReaderMode === 'horizontal') {
+            const horizontalModule = await importReaderModuleWithRetry('reader_horizontal', 'modules/reader_horizontal.js', { retries: 1 });
+            if (horizontalModule) {
+                horizontalModule.teardownHorizontalReader();
+            }
+        } else if (currentReaderMode === 'vertical') {
+            const verticalModule = await importReaderModuleWithRetry('reader_vertical', 'modules/reader_vertical.js', { retries: 1 });
+            if (verticalModule) {
+                verticalModule.teardownVerticalReader();
+            }
+        }
+
+        if (newMode === 'default') {
+            applyTheme('light');
+            currentReaderMode = 'default';
+            return;
+        }
+
         window.scriptSettings.readerMode = newMode;
-        return runReader();
-    }
+        await runReader();
+    };
 
-    if (newMode === currentReaderMode) return;
-
-    if (currentReaderMode === 'horizontal') {
-        const horizontalModule = await importReaderModuleWithRetry('reader_horizontal', 'modules/reader_horizontal.js', { retries: 1 });
-        if (horizontalModule) {
-            horizontalModule.teardownHorizontalReader();
-        }
-    } else if (currentReaderMode === 'vertical') {
-        const verticalModule = await importReaderModuleWithRetry('reader_vertical', 'modules/reader_vertical.js', { retries: 1 });
-        if (verticalModule) {
-            verticalModule.teardownVerticalReader();
-        }
-    }
-
-    if (newMode === 'default') {
-        applyTheme('light');
-        currentReaderMode = 'default';
-        return;
-    }
-
-    window.scriptSettings.readerMode = newMode;
-    await runReader();
+    modeSwitchPromise = modeSwitchPromise.then(runSwitch, runSwitch);
+    return modeSwitchPromise;
 }
 

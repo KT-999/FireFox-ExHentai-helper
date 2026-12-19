@@ -91,13 +91,22 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e =
     });
 });
 
+let statusTimerId = null;
+
 function formatKeyForDisplay(key) {
     if (key === ' ') return 'Space';
     if (key === 'escape') return 'Esc';
+    if (key === 'arrowleft') return 'ArrowLeft';
+    if (key === 'arrowright') return 'ArrowRight';
+    if (key === 'arrowup') return 'ArrowUp';
+    if (key === 'arrowdown') return 'ArrowDown';
     return key.length === 1 ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1);
 }
 
 function saveKeySettings() {
+    if (checkDuplicateHotkeys()) {
+        return;
+    }
     const settings = {};
     KEY_BUTTON_BINDINGS.forEach(({ btnId, settingKey }) => {
         const btn = document.getElementById(btnId);
@@ -106,17 +115,20 @@ function saveKeySettings() {
 
     browser.storage.local.set(settings).then(() => {
         const status = document.getElementById('status-message');
+        if (statusTimerId) clearTimeout(statusTimerId);
         status.textContent = getMessage("saveSettingsSuccess");
-        setTimeout(() => { status.textContent = ''; }, 2000);
+        statusTimerId = setTimeout(() => { status.textContent = ''; }, 2000);
     }).catch(error => {
         console.error('儲存快捷鍵設定時發生錯誤:', error);
         const status = document.getElementById('status-message');
+        if (statusTimerId) clearTimeout(statusTimerId);
         status.textContent = getMessage("saveSettingsError");
     });
 }
 
-function loadSettings() {
-    browser.storage.local.get({ ...defaultKeys, themeMode: 'system' }).then(result => {
+async function loadSettings() {
+    try {
+        const result = await browser.storage.local.get({ ...defaultKeys, themeMode: 'system' });
         applyTheme(result.themeMode);
         KEY_BUTTON_BINDINGS.forEach(({ btnId, settingKey }) => {
             const btn = document.getElementById(btnId);
@@ -126,9 +138,9 @@ function loadSettings() {
             btn.textContent = formatKeyForDisplay(storedKey);
         });
         checkDuplicateHotkeys();
-    }).catch(error => {
+    } catch (error) {
         console.error('讀取設定時發生錯誤:', error);
-    });
+    }
 }
 
 function initKeyListeners() {
@@ -143,11 +155,20 @@ function initKeyListeners() {
         }
     }
 
+    const IGNORED_MODIFIER_KEYS = new Set(['control', 'shift', 'alt', 'meta']);
+
     const handleGlobalKeyDown = (event) => {
         if (listeningButton) {
             event.preventDefault();
             event.stopPropagation();
             const newKey = event.key.toLowerCase();
+            if (IGNORED_MODIFIER_KEYS.has(newKey)) {
+                return;
+            }
+            if (newKey === 'escape') {
+                stopListening();
+                return;
+            }
             listeningButton.dataset.key = newKey;
             stopListening();
             checkDuplicateHotkeys();
@@ -177,8 +198,17 @@ function initKeyListeners() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     await loadLocaleMessages();
-    loadSettings(); 
+    await loadSettings();
     initKeyListeners();
+    document.getElementById('save-button')?.addEventListener('click', saveKeySettings);
+    document.getElementById('reset-defaults-button')?.addEventListener('click', resetDefaultKeys);
+    browser.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        if (changes.uiLanguage) {
+            loadLocaleMessages().then(() => checkDuplicateHotkeys()).catch(() => {});
+        }
+        if (changes.themeMode && changes.themeMode.newValue) {
+            applyTheme(changes.themeMode.newValue);
+        }
+    });
 });
-document.getElementById('save-button').addEventListener('click', saveKeySettings);
-document.getElementById('reset-defaults-button')?.addEventListener('click', resetDefaultKeys);

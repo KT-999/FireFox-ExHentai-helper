@@ -34,9 +34,47 @@ const SETTINGS_KEYS = [
     'keyReload',
     'keyHide',
     'keyExit',
-    'keyClear',
-    'hotkeys'
+    'keyClear'
 ];
+
+const SETTING_VALIDATORS = {
+    enableGridView: v => typeof v === 'boolean' ? v : undefined,
+    gridColumns: v => (Number.isInteger(v) && v >= 2 && v <= 10) ? v : undefined,
+    readerMode: v => ['horizontal', 'vertical', 'default'].includes(v) ? v : undefined,
+    preloadCount: v => (Number.isInteger(v) && v >= 0 && v <= 20) ? v : undefined,
+    cacheSize: v => (Number.isInteger(v) && v >= 10 && v <= 500) ? v : undefined,
+    maxHistoryCount: v => (Number.isInteger(v) && v >= 10 && v <= 2000) ? v : undefined,
+    fitToWindow: v => typeof v === 'boolean' ? v : undefined,
+    fullScreenImage: v => typeof v === 'boolean' ? v : undefined,
+    imageZoomScale: v => (Number.isFinite(v) && v >= 50 && v <= 300) ? Math.round(v) : undefined,
+    readerBrightness: v => (Number.isFinite(v) && v >= 60 && v <= 100) ? Math.round(v) : undefined,
+    hidePreviewBar: v => typeof v === 'boolean' ? v : undefined,
+    doublePageMode: v => typeof v === 'boolean' ? v : undefined,
+    doublePageCoverSingle: v => typeof v === 'boolean' ? v : undefined,
+    doublePageAutoSpread: v => typeof v === 'boolean' ? v : undefined,
+    enableWheelFlip: v => typeof v === 'boolean' ? v : undefined,
+    enableClickFlip: v => typeof v === 'boolean' ? v : undefined,
+    hideCompletedInGrid: v => typeof v === 'boolean' ? v : undefined,
+    reverseReadingDirection: v => typeof v === 'boolean' ? v : undefined,
+    themeMode: v => ['system', 'light', 'dark'].includes(v) ? v : undefined,
+    uiLanguage: v => ['auto', 'zh_TW', 'en', 'ja', 'ko', 'es', 'de', 'fr', 'pt_BR', 'ru'].includes(v) ? v : undefined,
+};
+
+/**
+ * 驗證並清理匯入的單一設定項目，防止異常型別或越界數值寫入儲存區
+ * @param {string} key - 設定鍵名
+ * @param {unknown} rawValue - 匯入的原始值
+ * @returns {unknown} 驗證通過的值，無效時回傳 undefined
+ */
+function sanitizeImportedSetting(key, rawValue) {
+    if (Object.prototype.hasOwnProperty.call(SETTING_VALIDATORS, key)) {
+        return SETTING_VALIDATORS[key](rawValue);
+    }
+    if (key.startsWith('key') && typeof rawValue === 'string' && rawValue.length >= 1 && rawValue.length <= 20) {
+        return rawValue;
+    }
+    return undefined;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     // --- UI 元素 ---
@@ -99,11 +137,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const searchPresets = presetsRes?.presets || [];
 
         const exportObj = {};
+        /**
+         * 為匯出項目分配唯一屬性鍵名，避免因空白與底線正規化碰撞而覆蓋既有資料
+         * @param {string} baseKey - 基礎鍵名
+         * @returns {string}
+         */
+        const allocateUniqueExportKey = (baseKey) => {
+            if (!Object.prototype.hasOwnProperty.call(exportObj, baseKey)) return baseKey;
+            let suffix = 2;
+            while (Object.prototype.hasOwnProperty.call(exportObj, `${baseKey}__${suffix}`)) {
+                suffix += 1;
+            }
+            return `${baseKey}__${suffix}`;
+        };
 
-        // 匯出所有已儲存標籤（包含尚未自訂翻譯名稱的收藏標籤，並保留原始鍵值避免底線或無分類標籤失真）
+        // 匯出所有已儲存標籤（包含尚未自訂翻譯名稱的收藏標籤，並保留原始鍵值與碰撞防護）
         if (scopes.tags && tags.length > 0) {
             tags.forEach(tag => {
-                const key = "tag_" + tag.original.replace(/[:\s]/g, '_').replace(/['"]/g, '');
+                const baseKey = "tag_" + tag.original.replace(/[:\s]/g, '_').replace(/['"]/g, '');
+                const key = allocateUniqueExportKey(baseKey);
                 exportObj[key] = {
                     "message": tag.display,
                     "original": tag.original
@@ -113,20 +165,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (scopes.blocked && uploaders.length > 0) {
             uploaders.forEach(uploader => {
-                const key = "uploader_" + uploader.replace(/[\s]/g, '_').replace(/['"]/g, '');
+                const baseKey = "uploader_" + String(uploader).replace(/[\s]/g, '_').replace(/['"]/g, '');
+                const key = allocateUniqueExportKey(baseKey);
                 exportObj[key] = { "message": uploader };
             });
         }
 
         if (scopes.blocked && blockedTags.length > 0) {
             blockedTags.forEach(blockedTag => {
-                const key = "blocked_tag_" + blockedTag.replace(/[:\s]/g, '_').replace(/['"]/g, '');
+                const baseKey = "blocked_tag_" + String(blockedTag).replace(/[:\s]/g, '_').replace(/['"]/g, '');
+                const key = allocateUniqueExportKey(baseKey);
                 exportObj[key] = { "message": blockedTag };
             });
         }
 
+        const addonId = browser.runtime.id || browser.runtime.getManifest().browser_specific_settings?.gecko?.id || '';
         exportObj._meta = {
             version: browser.runtime.getManifest().version,
+            edition: /\.dev$/i.test(addonId) ? 'dev' : 'release',
+            addonId,
             exportedAt: new Date().toISOString()
         };
         if (scopes.settings) {
@@ -187,15 +244,23 @@ document.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => { exportStatus.textContent = ''; }, 2500);
     };
 
+    let isImporting = false;
     const handleImport = async () => {
+        if (isImporting) return;
         const jsonString = importTextarea.value;
         importStatus.textContent = '';
 
         if (!jsonString.trim()) return;
+        isImporting = true;
+        if (importSubmitButton) importSubmitButton.disabled = true;
 
+        try {
         let parsedJson;
         try {
             parsedJson = JSON.parse(jsonString);
+            if (!parsedJson || typeof parsedJson !== 'object' || Array.isArray(parsedJson)) {
+                throw new Error('Root JSON must be an object');
+            }
         } catch (error) {
             importStatus.textContent = getMessage("importErrorInvalidJson");
             importStatus.style.color = '#dc3545';
@@ -242,19 +307,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (key === '_meta' && parsedJson._meta && typeof parsedJson._meta === 'object') {
                 const meta = parsedJson._meta;
-                if (scopes.settings && meta.settings && typeof meta.settings === 'object') {
+                if (scopes.settings && meta.settings && typeof meta.settings === 'object' && !Array.isArray(meta.settings)) {
                     const validSettings = {};
                     for (const k of SETTINGS_KEYS) {
-                        if (meta.settings[k] !== undefined) {
+                        if (Object.prototype.hasOwnProperty.call(meta.settings, k) && meta.settings[k] !== undefined) {
+                            const sanitizedVal = sanitizeImportedSetting(k, meta.settings[k]);
+                            if (sanitizedVal === undefined) continue;
                             hasValidEntries = true;
-                            if (JSON.stringify(existingSettings[k]) !== JSON.stringify(meta.settings[k])) {
-                                validSettings[k] = meta.settings[k];
+                            if (JSON.stringify(existingSettings[k]) !== JSON.stringify(sanitizedVal)) {
+                                validSettings[k] = sanitizedVal;
                                 restoredSettingsCount++;
                             }
                         }
                     }
                     if (restoredSettingsCount > 0) {
                         await browser.storage.local.set(validSettings);
+                        if (validSettings.uiLanguage !== undefined) {
+                            await loadLocaleMessages();
+                        }
+                        if (validSettings.themeMode !== undefined) {
+                            applyTheme(validSettings.themeMode);
+                        }
                     }
                 }
                 if (scopes.settings && Array.isArray(meta.searchPresets) && meta.searchPresets.length > 0) {
@@ -306,7 +379,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 if (!originalTag) continue;
-                const displayMessage = entry?.message || originalTag;
+                const displayMessage = (typeof entry?.message === 'string' && entry.message.trim())
+                    ? entry.message.trim()
+                    : originalTag;
 
                 if (existingTagsMap.has(originalTag)) {
                     if (existingTagsMap.get(originalTag).display !== displayMessage) {
@@ -317,16 +392,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } else if (key.startsWith('uploader_')) {
                 if (!scopes.blocked) continue;
+                const rawUploader = parsedJson[key]?.message;
+                const uploaderName = typeof rawUploader === 'string' ? rawUploader.trim() : '';
+                if (!uploaderName) continue;
                 hasValidEntries = true;
-                const uploaderName = parsedJson[key]?.message;
-                if (uploaderName && !existingUploaders.includes(uploaderName) && !uploadersToAdd.includes(uploaderName)) {
+                if (!existingUploaders.includes(uploaderName) && !uploadersToAdd.includes(uploaderName)) {
                     uploadersToAdd.push(uploaderName);
                 }
             } else if (key.startsWith('blocked_tag_')) {
                 if (!scopes.blocked) continue;
+                const rawBlockedTag = parsedJson[key]?.message;
+                const blockedTagName = typeof rawBlockedTag === 'string' ? rawBlockedTag.trim() : '';
+                if (!blockedTagName) continue;
                 hasValidEntries = true;
-                const blockedTagName = parsedJson[key]?.message;
-                if (blockedTagName && !existingBlockedTags.includes(blockedTagName) && !blockedTagsToAdd.includes(blockedTagName)) {
+                if (!existingBlockedTags.includes(blockedTagName) && !blockedTagsToAdd.includes(blockedTagName)) {
                     blockedTagsToAdd.push(blockedTagName);
                 }
             }
@@ -377,6 +456,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         importStatus.style.color = '#28a745';
         importTextarea.value = '';
+        } finally {
+            isImporting = false;
+            if (importSubmitButton) importSubmitButton.disabled = false;
+        }
     };
 
     // --- 初始化 ---
@@ -388,6 +471,15 @@ document.addEventListener('DOMContentLoaded', () => {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => {
             const current = await browser.storage.local.get({ themeMode: 'system' });
             if (current.themeMode === 'system') applyTheme('system');
+        });
+        browser.storage.onChanged.addListener((changes, area) => {
+            if (area !== 'local') return;
+            if (changes.uiLanguage) {
+                loadLocaleMessages().catch(() => {});
+            }
+            if (changes.themeMode && changes.themeMode.newValue) {
+                applyTheme(changes.themeMode.newValue);
+            }
         });
 
         generateExportButton.addEventListener('click', handleGenerateExport);

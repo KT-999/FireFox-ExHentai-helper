@@ -11,6 +11,7 @@ const favCategoryFilterSelect = document.getElementById('favorites-category-filt
 
 let currentSubtab = 'recent';
 let renderedItemsCache = [];
+let historyRenderGeneration = 0;
 
 /**
  * 從畫廊網址中提取圖庫 ID (gid)
@@ -33,6 +34,10 @@ const switchHistorySubtab = (subtab) => {
         if (!btn) return;
         btn.classList.toggle('active', btn.dataset.subtab === subtab);
     });
+    const clearBtn = document.getElementById('clear-history-button');
+    if (clearBtn) {
+        clearBtn.style.display = subtab === 'favorites' ? 'none' : '';
+    }
     renderHistory();
 };
 
@@ -76,10 +81,12 @@ const syncFavoriteCategoryFilterOptions = (savedGalleries) => {
  * 依據目前子分頁、自訂分類與搜尋關鍵字篩選並渲染歷史紀錄／收藏畫廊清單
  */
 export const renderHistory = async () => {
+    const currentGen = ++historyRenderGeneration;
     const [historyRes, savedRes] = await Promise.all([
         browser.runtime.sendMessage({ type: 'get_history' }).catch(() => ({ history: [] })),
         browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] }))
     ]);
+    if (currentGen !== historyRenderGeneration) return;
 
     const history = historyRes?.history || [];
     const savedGalleries = savedRes?.galleries || [];
@@ -135,19 +142,71 @@ export const renderHistory = async () => {
     }
 
     const fragment = document.createDocumentFragment();
+    /**
+     * 驗證 Popup 歷史／收藏項目中的畫廊連結是否為受信任的安全網址
+     * @param {unknown} rawUrl - 原始網址
+     * @returns {string}
+     */
+    const getSafePopupUrl = (rawUrl) => {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+        try {
+            const parsed = new URL(rawUrl.trim());
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+            const host = parsed.hostname.toLowerCase();
+            if (host === 'exhentai.org' || host.endsWith('.exhentai.org') ||
+                host === 'e-hentai.org' || host.endsWith('.e-hentai.org') ||
+                host === '127.0.0.1' || host === 'localhost') {
+                return parsed.href;
+            }
+        } catch (_) {}
+        return '';
+    };
+
+    /**
+     * 驗證 Popup 縮圖來源是否為合法圖片網址或安全點陣圖 Data URI
+     * @param {unknown} rawUrl - 原始縮圖網址
+     * @returns {string}
+     */
+    const getSafePopupThumbUrl = (rawUrl) => {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+        const trimmed = rawUrl.trim();
+        if (/^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+            return trimmed;
+        }
+        try {
+            const parsed = new URL(trimmed);
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+            const host = parsed.hostname.toLowerCase();
+            if (host === 'exhentai.org' || host.endsWith('.exhentai.org') ||
+                host === 'e-hentai.org' || host.endsWith('.e-hentai.org') ||
+                host === 'ehgt.org' || host.endsWith('.ehgt.org') ||
+                host.endsWith('.hath.network') ||
+                host === '127.0.0.1' || host === 'localhost') {
+                return parsed.href;
+            }
+        } catch (_) {}
+        return '';
+    };
+
     filteredItems.forEach((item, idx) => {
         const itemWrapper = document.createElement('div');
         itemWrapper.className = 'history-item';
 
+        const safeUrl = getSafePopupUrl(item.url);
         const a = document.createElement('a');
         a.className = 'history-item-link';
-        a.href = item.url;
-        a.target = '_blank';
+        a.href = safeUrl || '#';
+        if (safeUrl) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+        } else {
+            a.addEventListener('click', (ev) => ev.preventDefault());
+        }
         a.title = item.title;
 
         const img = document.createElement('img');
         img.className = 'history-item-thumbnail';
-        img.src = item.thumbnailSrc || '';
+        img.src = getSafePopupThumbUrl(item.thumbnailSrc);
         img.alt = 'thumbnail';
 
         const infoDiv = document.createElement('div');
@@ -209,11 +268,13 @@ export const renderHistory = async () => {
 
         itemWrapper.appendChild(a);
 
-        if (item.lastPageUrl) {
+        const safeLastPageUrl = getSafePopupUrl(item.lastPageUrl);
+        if (safeLastPageUrl) {
             const resumeBtn = document.createElement('a');
             resumeBtn.className = 'history-item-resume-btn';
-            resumeBtn.href = item.lastPageUrl;
+            resumeBtn.href = safeLastPageUrl;
             resumeBtn.target = '_blank';
+            resumeBtn.rel = 'noopener noreferrer';
             resumeBtn.textContent = getMessage('resumeReadingShort');
             resumeBtn.title = getMessage('resumeReadingTooltip', { page: item.lastReadPage || 1 });
             itemWrapper.appendChild(resumeBtn);
@@ -232,7 +293,7 @@ export const renderHistory = async () => {
         if (currentSubtab === 'favorites') {
             const metaBtn = document.createElement('button');
             metaBtn.className = 'history-item-meta-btn';
-            metaBtn.innerHTML = '&#9998;';
+            metaBtn.textContent = '✎';
             metaBtn.title = getMessage('editFavMetaTitle');
             metaBtn.dataset.index = String(idx);
             itemWrapper.appendChild(metaBtn);
@@ -302,10 +363,7 @@ const handleDeleteHistoryItem = async (deleteBtn) => {
 
     if (urlToDelete) {
         await browser.runtime.sendMessage({ type: 'delete_history_item', url: urlToDelete });
-        deleteBtn.closest('.history-item').remove();
-        if (historyListContainer.children.length === 0) {
-            renderHistory(); // 顯示空訊息
-        }
+        await renderHistory();
     }
 };
 

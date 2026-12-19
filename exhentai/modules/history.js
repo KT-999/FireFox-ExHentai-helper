@@ -3,7 +3,7 @@
  * - 修正：防止因頁面載入或導覽觸發多次紀錄，導致歷史紀錄出現重複項目。
  * - 更新：標準化紀錄的 URL，移除查詢參數，確保同一本書只會有一筆紀錄。
  */
-import { parseImageUrlFromStyle, getI18nMessages } from './utils.js';
+import { parseImageUrlFromStyle, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
 
 let hasRecorded = false; // 新增旗標，防止重複紀錄
 let hasInitializedHistory = false;
@@ -34,7 +34,8 @@ async function injectContinueReadingBanner(galleryId, detectedTotalPages) {
         });
         const progress = res?.progress;
         const lastReadPage = progress?.lastReadPage ?? progress?.currentPage;
-        if (!progress || !progress.lastPageUrl || !lastReadPage) return;
+        const safeLastPageUrl = sanitizeSafeGalleryUrl(progress?.lastPageUrl);
+        if (!progress || !safeLastPageUrl || !lastReadPage) return;
 
         const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
         if (!targetContainer || document.getElementById('exh-continue-reading-bar')) return;
@@ -68,7 +69,7 @@ async function injectContinueReadingBanner(galleryId, detectedTotalPages) {
         }
 
         const resumeBtn = document.createElement('a');
-        resumeBtn.href = progress.lastPageUrl;
+        resumeBtn.href = safeLastPageUrl;
         resumeBtn.textContent = i18n.resumeReading || '繼續閱讀 →';
         Object.assign(resumeBtn.style, {
             backgroundColor: '#409eff',
@@ -161,6 +162,17 @@ async function injectFavoriteGalleryButton(galleryInfo) {
             }
         });
 
+        browser.storage.onChanged.addListener((changes, area) => {
+            if (area === 'local' && changes.savedGalleries && btn.isConnected) {
+                const updated = Array.isArray(changes.savedGalleries.newValue) ? changes.savedGalleries.newValue : [];
+                isFavorited = updated.some(g =>
+                    (galleryInfo.galleryId && String(g.galleryId) === String(galleryInfo.galleryId)) ||
+                    (galleryInfo.url && g.url === galleryInfo.url)
+                );
+                applyBtnState(isFavorited);
+            }
+        });
+
         targetContainer.appendChild(btn);
     } catch (e) {
         console.warn('[ExH] 注入收藏畫廊按鈕失敗:', e);
@@ -175,10 +187,10 @@ async function injectSwitchDomainButton() {
     const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
     if (!targetContainer) return;
 
-    const host = window.location.hostname;
-    const isEx = host.includes('exhentai.org');
+    const host = window.location.hostname.toLowerCase();
+    const isEx = host === 'exhentai.org' || host.endsWith('.exhentai.org');
     const targetHost = isEx ? 'e-hentai.org' : 'exhentai.org';
-    const targetUrl = `https://${targetHost}${window.location.pathname}${window.location.search}`;
+    const targetUrl = `https://${targetHost}${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     const i18n = await getI18nMessages(['switchToEH', 'switchToExH']);
     if (document.getElementById('exh-switch-domain-btn')) return;
@@ -237,7 +249,7 @@ function performRecordHistory(titleEl, thumbnailSrc, language) {
             totalPages: totalPages || 0,
             timestamp: Date.now()
         };
-        browser.runtime.sendMessage({ type: 'add_to_history', item: historyItem });
+        browser.runtime.sendMessage({ type: 'add_to_history', item: historyItem }).catch(() => {});
         console.log(`[ExH] 已成功紀錄歷史: ${historyItem.title} (${language || '無語言標籤'})`);
 
         injectFavoriteGalleryButton({
@@ -265,34 +277,63 @@ function setupHistoryRecording() {
 
     const titleSelector = '#gn';
     const languageSelector = '#taglist div[id^="td_language:"]';
-    const coverArtSelector = '#gd1 > div[style*="background"]';
-    const firstThumbSelector = '#gdt .gdtm img';
+    const coverArtSelector = '#gd1 > div[style*="background"], #gd1 div[style*="background"]';
+    const coverImgSelector = '#gd1 img[src]';
+    const firstSpriteThumbSelector = '#gdt a div[style*="background"], #gdt .gdtm div[style*="background"], #gdt div[style*="background"]';
+    const firstImgThumbSelector = '#gdt .gdtl img[src], #gdt img[src]';
 
-    const checkAndRecord = () => {
+    /**
+     * 檢查圖片網址是否為空白或網站原生 1x1 透明佔位圖 blank.gif
+     * @param {string} url - 圖片網址
+     * @returns {boolean}
+     */
+    const isPlaceholderGif = (url) => !url || /\/blank\.gif(?:[?#]|$)/i.test(url);
+
+    const checkAndRecord = (allowEmptyThumb = false) => {
         if (hasRecorded) {
             return true; // 如果已紀錄，通知 MutationObserver 停止觀察
         }
         const titleEl = document.querySelector(titleSelector);
         if (!titleEl) return false;
 
-        let thumbnailSrc = null;
-        
+        let thumbnailSrc = '';
+
         const coverArtEl = document.querySelector(coverArtSelector);
         if (coverArtEl) {
-            thumbnailSrc = parseImageUrlFromStyle(coverArtEl.style.backgroundImage);
+            thumbnailSrc = parseImageUrlFromStyle(coverArtEl.style.backgroundImage) || '';
         }
 
         if (!thumbnailSrc) {
-            const firstThumbEl = document.querySelector(firstThumbSelector);
-            if (firstThumbEl) {
-                thumbnailSrc = firstThumbEl.src;
+            const coverImgEl = document.querySelector(coverImgSelector);
+            if (coverImgEl && !isPlaceholderGif(coverImgEl.src)) {
+                thumbnailSrc = coverImgEl.src;
+            }
+        }
+
+        if (!thumbnailSrc) {
+            const spriteThumbEl = document.querySelector(firstSpriteThumbSelector);
+            if (spriteThumbEl) {
+                const parsedSprite = parseImageUrlFromStyle(spriteThumbEl.style.backgroundImage);
+                if (parsedSprite && !isPlaceholderGif(parsedSprite)) {
+                    thumbnailSrc = parsedSprite;
+                }
+            }
+        }
+
+        if (!thumbnailSrc) {
+            const thumbImgs = document.querySelectorAll(firstImgThumbSelector);
+            for (const imgEl of thumbImgs) {
+                if (imgEl.src && !isPlaceholderGif(imgEl.src)) {
+                    thumbnailSrc = imgEl.src;
+                    break;
+                }
             }
         }
 
         const languageEl = document.querySelector(languageSelector);
         const language = languageEl ? languageEl.textContent : null;
 
-        if (titleEl && thumbnailSrc) {
+        if (titleEl && (thumbnailSrc || allowEmptyThumb)) {
             performRecordHistory(titleEl, thumbnailSrc, language);
             return true;
         }
@@ -300,12 +341,12 @@ function setupHistoryRecording() {
         return false;
     };
 
-    if (checkAndRecord()) {
+    if (checkAndRecord(false)) {
         return;
     }
 
     const observer = new MutationObserver((mutations, obs) => {
-        if (checkAndRecord()) {
+        if (checkAndRecord(false)) {
             obs.disconnect();
         }
     });
@@ -316,8 +357,11 @@ function setupHistoryRecording() {
     });
 
     setTimeout(() => {
+        if (!hasRecorded) {
+            checkAndRecord(true);
+        }
         observer.disconnect();
-    }, 15000);
+    }, 3000);
 }
 
 export function initHistoryRecording() {

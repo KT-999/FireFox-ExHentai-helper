@@ -52,11 +52,11 @@
     "description": "歷史紀錄數量的標籤。"
   },
   "fitToWindow": {
-    "message": "圖片適應視窗 (翻頁模式)：",
+    "message": "圖片適應視窗：",
     "description": "圖片適應視窗的標籤。"
   },
   "hidePreviewBar": {
-    "message": "隱藏預覽列 (翻頁模式)：",
+    "message": "隱藏底部控制／預覽列：",
     "description": "隱藏預覽列的標籤。"
   },
   "themeMode": {
@@ -76,7 +76,7 @@
     "description": "深色模式選項。"
   },
   "uiLanguage": {
-    "message": "UI Language:",
+    "message": "介面語言 (UI Language)：",
     "description": "UI 語言的標籤。"
   },
   "langSystem": {
@@ -261,7 +261,7 @@
     "description": "在搜尋頁面切換已儲存標籤列的連結。"
   },
   "importPlaceholder": {
-    "message": "請在此貼上匯出的 i18n JSON 內容...",
+    "message": "請在此貼上匯出的備份 JSON 內容...",
     "description": "匯入文字區域的提示文字。"
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "成功匯入後的訊息。"
   },
   "importSuccessAddOnly": {
-    "message": "✅ 匯入完成！新增 {addedCount} 筆新標籤。",
+    "message": "✅ 匯入完成！新增 {addedCount} 筆資料。",
     "description": "僅新增標籤時的成功訊息。"
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ 匯入完成！更新 {updatedCount} 筆自訂名稱。",
+    "message": "✅ 匯入完成！更新 {updatedCount} 筆資料。",
     "description": "僅更新標籤時的成功訊息。"
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "找不到有效資料時的匯入失敗訊息。"
   },
   "importErrorNoAction": {
-    "message": "ℹ️ 無需操作。所有匯入的標籤都與現有資料相符。",
+    "message": "ℹ️ 無需操作。所有匯入的資料皆與現有內容一致。",
     "description": "未進行任何變更時的訊息。"
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "The title for the tags import/export page."
   },
   "exportHeader": {
-    "message": "匯出書籤",
+    "message": "匯出書籤與設定",
     "description": "Header for the export section."
   },
   "exportDescription": {
-    "message": "點擊下方按鈕以產生所有已儲存的書籤資料。您可以將其備份，或在其他裝置上匯入。",
+    "message": "點擊下方按鈕產生已勾選的標籤書籤、封鎖清單、收藏畫廊、閱讀進度與設定備份。您可以複製 JSON 或直接下載備份檔案。",
     "description": "Description for the export functionality."
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "Success message after copying to clipboard."
   },
   "importHeader": {
-    "message": "匯入書籤",
+    "message": "匯入書籤與設定",
     "description": "Header for the import section."
   },
   "importDescription": {
-    "message": "將先前匯出的 JSON 資料貼到下方欄位中，然後點擊「匯入」按鈕。這將會新增不存在的書籤，並更新已存在的書籤名稱。",
+    "message": "貼上先前匯出的 JSON 備份內容並點擊「匯入」，或直接選擇本地 .json 備份檔進行分項還原與合併。",
     "description": "Description for the import functionality."
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "設定與搜尋組合"
+  },
+  "readerJumpPageTitle": {
+    "message": "點擊輸入頁碼快速跳頁"
+  },
+  "readerPreloadPrev": {
+    "message": "前 {count}"
+  },
+  "readerPreloadNext": {
+    "message": "後 {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "頁 {page}"
+  },
+  "readerReloading": {
+    "message": "正在重載..."
+  },
+  "readerErrImageNotFound": {
+    "message": "找不到圖片連結"
+  },
+  "readerErrReloadFailed": {
+    "message": "圖片重載失敗"
+  },
+  "readerErrLoadFailed": {
+    "message": "載入時發生錯誤"
+  },
+  "gridBackToTopTitle": {
+    "message": "返回頂部"
   }
 }

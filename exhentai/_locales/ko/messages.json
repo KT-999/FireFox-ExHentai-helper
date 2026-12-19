@@ -52,11 +52,11 @@
     "description": "최대 방문 기록 수 입력란의 라벨입니다."
   },
   "fitToWindow": {
-    "message": "이미지 창에 맞춤 (가로 모드):",
+    "message": "창 크기에 이미지 맞춤:",
     "description": "창에 맞춤 체크박스의 라벨입니다."
   },
   "hidePreviewBar": {
-    "message": "미리보기 막대 숨기기 (가로 모드):",
+    "message": "하단 컨트롤 / 미리보기 바 숨기기:",
     "description": "미리보기 막대 숨기기 체크박스의 라벨입니다."
   },
   "themeMode": {
@@ -76,7 +76,7 @@
     "description": "다크 테마 옵션입니다."
   },
   "uiLanguage": {
-    "message": "UI Language:",
+    "message": "인터페이스 언어 (UI Language):",
     "description": "UI 언어 선택란의 라벨입니다."
   },
   "langSystem": {
@@ -261,7 +261,7 @@
     "description": "검색 페이지에서 저장된 태그 막대를 전환하는 링크입니다."
   },
   "importPlaceholder": {
-    "message": "내보낸 i18n JSON 콘텐츠를 여기에 붙여넣으세요...",
+    "message": "내보낸 백업 JSON 내용을 여기에 붙여넣으세요...",
     "description": "가져오기 텍스트 영역의 플레이스홀더 텍스트입니다."
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "가져오기 후 성공 메시지입니다."
   },
   "importSuccessAddOnly": {
-    "message": "✅ 가져오기 완료! 새로운 태그 {addedCount}개를 추가했습니다.",
+    "message": "✅ 가져오기 완료! {addedCount}개 항목이 추가되었습니다.",
     "description": "태그만 추가했을 때의 성공 메시지입니다."
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ 가져오기 완료! 사용자 지정 이름 {updatedCount}개를 업데이트했습니다.",
+    "message": "✅ 가져오기 완료! {updatedCount}개 항목이 업데이트되었습니다.",
     "description": "태그만 업데이트했을 때의 성공 메시지입니다."
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "유효한 데이터를 찾을 수 없을 때의 오류 메시지입니다."
   },
   "importErrorNoAction": {
-    "message": "ℹ️ 작업이 필요 없습니다. 가져온 모든 태그가 기존 데이터와 일치합니다.",
+    "message": "ℹ️ 작업이 필요하지 않습니다. 모든 항목이 기존 데이터와 일치합니다.",
     "description": "변경 사항이 없을 때의 메시지입니다."
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "태그 가져오기/내보내기 페이지의 제목입니다."
   },
   "exportHeader": {
-    "message": "북마크 내보내기",
+    "message": "북마크 및 설정 내보내기",
     "description": "내보내기 섹션의 헤더입니다."
   },
   "exportDescription": {
-    "message": "아래 버튼을 클릭하여 저장된 모든 북마크 데이터를 생성합니다. 이 데이터를 백업하거나 다른 기기에서 가져올 수 있습니다.",
+    "message": "선택한 태그 북마크, 차단 목록, 즐겨찾기 갤러리, 읽기 진행률 및 설정 백업을 생성합니다. JSON을 복사하거나 .json 파일을 다운로드하세요.",
     "description": "내보내기 기능에 대한 설명입니다."
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "클립보드에 복사한 후 성공 메시지입니다."
   },
   "importHeader": {
-    "message": "북마크 가져오기",
+    "message": "북마크 및 설정 가져오기",
     "description": "가져오기 섹션의 헤더입니다."
   },
   "importDescription": {
-    "message": "이전에 내보낸 JSON 데이터를 아래 필드에 붙여넣고 '가져오기'를 클릭하세요. 새 북마크가 추가되고 기존 북마크가 업데이트됩니다.",
+    "message": "내보낸 백업 JSON을 붙여넣고 '가져오기'를 클릭하거나 로컬 .json 백업 파일을 선택하여 병합하세요.",
     "description": "가져오기 기능에 대한 설명입니다."
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "설정 및 검색 프리셋"
+  },
+  "readerJumpPageTitle": {
+    "message": "클릭하여 페이지로 이동"
+  },
+  "readerPreloadPrev": {
+    "message": "이전 {count}"
+  },
+  "readerPreloadNext": {
+    "message": "다음 {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "{page}페이지"
+  },
+  "readerReloading": {
+    "message": "다시 불러오는 중..."
+  },
+  "readerErrImageNotFound": {
+    "message": "이미지 링크를 찾을 수 없습니다"
+  },
+  "readerErrReloadFailed": {
+    "message": "이미지 다시 불러오기 실패"
+  },
+  "readerErrLoadFailed": {
+    "message": "불러오는 중 오류 발생"
+  },
+  "gridBackToTopTitle": {
+    "message": "맨 위로"
   }
 }

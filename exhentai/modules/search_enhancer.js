@@ -6,6 +6,8 @@
  * - 新增：為 reclass, male 標籤類別增加配色。
  * - 更新：將標籤搜尋框移至獨立的一行，以解決擁擠問題。
  */
+import { getI18nMessages } from './utils.js';
+
 let hasInitializedSearchEnhancer = false;
 let hasBoundSearchEnhancerClick = false;
 let searchExcludeHintText = '左鍵：加入搜尋 | Alt+左鍵：排除此標籤 (-tag)';
@@ -356,12 +358,23 @@ function getFSearchInput() {
 function parseSearchTerms(value) {
     const v = (value || '').trim();
     if (!v) return [];
-    return v.match(/-?[a-zA-Z0-9_]+:"[^"]+"\$?|-?"[^"]+"\$?|[^\s"]+\$?/g) || [];
+    return v.match(/[-~]?[a-zA-Z0-9_]+:"[^"]+"\$?|[-~]?"[^"]+"\$?|[^\s"]+\$?/g) || [];
 }
 
-function cssEscapeSafe(v) {
-    if (window.CSS && typeof CSS.escape === 'function') return CSS.escape(v);
-    return String(v).replace(/["\\]/g, '\\$&');
+/**
+ * 在容器內依據 data-tag 屬性精確尋找標籤元素，避免 CSS 選擇器字串注入或換行語法例外
+ * @param {ParentNode} container - 搜尋範圍容器
+ * @param {string} selectorClass - 目標元素 class 選擇器
+ * @param {string} tagValue - 精確比對的 data-tag 值
+ * @returns {HTMLElement|null}
+ */
+function findElementByDataTag(container, selectorClass, tagValue) {
+    if (!container) return null;
+    const nodes = container.querySelectorAll(selectorClass);
+    for (const node of nodes) {
+        if (node.dataset.tag === tagValue) return node;
+    }
+    return null;
 }
 
 /**
@@ -453,12 +466,12 @@ function createAndAppendSelectedChip(tagKey, displayText, sourceEl = null, isExc
     // 若同一標籤已以相反模式存在，先移除舊拼圖再切換至新模式
     if (selectedSearchTags.has(oppositeNormKey)) {
         selectedSearchTags.delete(oppositeNormKey);
-        const oldChip = selectedContainer.querySelector(`[data-tag="${cssEscapeSafe(oppositeKey)}"]`);
+        const oldChip = findElementByDataTag(selectedContainer, '.exh-selected-tag', oppositeKey);
         if (oldChip) oldChip.remove();
     }
 
     if (
-        selectedContainer.querySelector(`[data-tag="${cssEscapeSafe(effectiveKey)}"]`) ||
+        findElementByDataTag(selectedContainer, '.exh-selected-tag', effectiveKey) ||
         selectedSearchTags.has(normKey)
     ) {
         return;
@@ -509,9 +522,7 @@ function restoreSelectedChipsFromFSearch(savedTags) {
         const savedTagObj = savedMap.get(normBaseKey);
         if (!savedTagObj) continue; // 只顯示「已儲存」的
 
-        const source = document.querySelector(
-            `.exh-search-tag[data-tag="${cssEscapeSafe(savedTagObj.original)}"]`
-        );
+        const source = findElementByDataTag(document, '.exh-search-tag', savedTagObj.original);
 
         createAndAppendSelectedChip(
             savedTagObj.original,
@@ -682,29 +693,21 @@ async function renderSearchPresetsBar(presetsBar, savedTags, messages) {
 
 async function createUI() {
     const searchInput = getFSearchInput();
-    if (!searchInput || document.getElementById('exh-tags-bar')) return;
+    if (!searchInput || !searchInput.parentElement || document.getElementById('exh-tags-bar')) return;
 
-    const { messages } = await browser.runtime.sendMessage({
-        type: 'get_i18n_messages',
-        keys: [
-            'toggleSavedTags', 'filterByCategory', 'filterShowAll',
-            'searchTagsPlaceholder', 'searchExcludeTagHint',
-            'saveSearchPresetBtn', 'searchPresetNamePlaceholder', 'deleteSearchPresetTitle'
-        ]
-    });
-    if (messages?.searchExcludeTagHint) {
+    const messages = await getI18nMessages([
+        'toggleSavedTags', 'filterByCategory', 'filterShowAll',
+        'searchTagsPlaceholder', 'searchExcludeTagHint',
+        'saveSearchPresetBtn', 'searchPresetNamePlaceholder', 'deleteSearchPresetTitle'
+    ]);
+    if (messages.searchExcludeTagHint) {
         searchExcludeHintText = messages.searchExcludeTagHint;
     }
 
-    const [tagsRes, presetsRes] = await Promise.all([
-        browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
-        browser.runtime.sendMessage({ type: 'get_search_presets' }).catch(() => ({ presets: [] }))
-    ]);
+    const tagsRes = await browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] }));
     const tags = tagsRes?.tags || [];
-    const presets = presetsRes?.presets || [];
-    if (tags.length === 0 && presets.length === 0) {
-        // 即使尚未收藏標籤，仍可建立搜尋增強器以儲存常用搜尋組合
-    }
+
+    if (!searchInput.isConnected || !searchInput.parentElement || document.getElementById('exh-tags-bar')) return;
 
     tags.sort((a, b) => compareTagKeys(a.original, b.original));
 
@@ -774,6 +777,21 @@ async function createUI() {
 
     filterSelect.addEventListener('change', updateRender);
     tagSearchInput.addEventListener('input', updateRender);
+
+    // 使用者手動編輯搜尋欄時同步更新已選標籤拼圖，避免狀態不同步
+    searchInput.addEventListener('input', () => {
+        const selContainer = document.querySelector('.exh-selected-tags');
+        if (!selContainer) return;
+        const currentTerms = new Set(parseSearchTerms(searchInput.value).map(t => normalizeTag(t)));
+        Array.from(selContainer.querySelectorAll('.exh-selected-tag')).forEach(chip => {
+            const chipKey = chip.dataset.tag || '';
+            const normChip = normalizeTag(chipKey);
+            if (!currentTerms.has(normChip)) {
+                selectedSearchTags.delete(normChip);
+                chip.remove();
+            }
+        });
+    });
 
     filterContainer.appendChild(filterLabel);
     filterContainer.appendChild(filterSelect);

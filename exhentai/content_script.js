@@ -3,7 +3,9 @@
  * - 新增：在書籍詳情頁載入 tag_translator.js 模組，以顯示自訂標籤名稱。
  */
 
-console.log(`ExHentai 小幫手 v${browser.runtime.getManifest().version} 已啟動 (模組化)。`);
+const EXTENSION_ADDON_ID = browser.runtime.id || browser.runtime.getManifest().browser_specific_settings?.gecko?.id || '';
+const EXTENSION_EDITION_LABEL = /\.dev$/i.test(EXTENSION_ADDON_ID) ? 'DEV' : 'Release';
+console.log(`ExHentai 小幫手 v${browser.runtime.getManifest().version} [${EXTENSION_EDITION_LABEL}] 已啟動 (模組化)。`);
 
 const moduleInitState = window.exhentaiModuleInitState || {
     mainInProgress: false,
@@ -85,17 +87,25 @@ window.scriptSettings = window.scriptSettings || {
 
 let cachedPageContext = null;
 
+/**
+ * 取得目前頁面的類型與關鍵 DOM 存在狀態（當文件仍在 loading 階段時不快取未完成結果，避免早期 storage 事件毒化快取）
+ * @returns {{isReaderPage: boolean, isSingleGalleryPage: RegExpMatchArray|null, hasSearchBox: boolean, isGalleryListPage: boolean}}
+ */
 function getPageContext() {
     if (cachedPageContext) return cachedPageContext;
 
-    cachedPageContext = {
+    const ctx = {
         isReaderPage: window.location.pathname.startsWith('/s/'),
         isSingleGalleryPage: window.location.pathname.match(/^\/g\/\d+\/[a-z0-9]+\/?$/),
         hasSearchBox: !!(document.getElementById('searchbox') || document.querySelector('input[name="f_search"]')),
         isGalleryListPage: !!document.querySelector('.itg'),
     };
 
-    return cachedPageContext;
+    if (document.readyState !== 'loading') {
+        cachedPageContext = ctx;
+    }
+
+    return ctx;
 }
 
 // --- 路由器與初始化 ---
@@ -107,44 +117,42 @@ async function main() {
     moduleInitState.mainInProgress = true;
     browser.runtime.sendMessage({ type: 'sync_auth_cookies' }).catch(() => {});
 
-    // 1. 載入設定
-    const settings = await browser.storage.local.get(window.scriptSettings);
-    Object.assign(window.scriptSettings, settings);
-
-    // 2. 判斷頁面類型
-    const { isReaderPage, isSingleGalleryPage, hasSearchBox, isGalleryListPage } = getPageContext();
-
-    // 3. 根據頁面類型，動態載入並執行對應的模組
+    // 1. 載入設定與判斷頁面類型並初始化對應模組
     try {
+        const settings = await browser.storage.local.get(window.scriptSettings);
+        Object.assign(window.scriptSettings, settings);
+
+        const { isReaderPage, isSingleGalleryPage, hasSearchBox, isGalleryListPage } = getPageContext();
+
         if (isReaderPage) {
             const readerModule = await importModuleWithRetry('reader', 'modules/reader.js', { retries: 1 });
             if (readerModule) {
-                initModuleOnce('reader', () => readerModule.initReader());
+                await initModuleOnce('reader', () => readerModule.initReader());
             }
         } else if (isSingleGalleryPage) {
             // 在書籍詳情頁，同時啟用歷史紀錄和標籤翻譯功能
             const historyModule = await importModuleWithRetry('history', 'modules/history.js', { retries: 1 });
             if (historyModule) {
-                initModuleOnce('history', () => historyModule.initHistoryRecording());
+                await initModuleOnce('history', () => historyModule.initHistoryRecording());
             }
 
             // *** 新增 ***: 載入並執行標籤翻譯模組
             const tagTranslatorModule = await importModuleWithRetry('tag_translator', 'modules/tag_translator.js', { retries: 1 });
             if (tagTranslatorModule) {
-                initModuleOnce('tag_translator', () => tagTranslatorModule.initTagTranslator());
+                await initModuleOnce('tag_translator', () => tagTranslatorModule.initTagTranslator());
             }
         }
 
         if (isGalleryListPage) {
             const blockerModule = await importModuleWithRetry('uploader_blocker', 'modules/uploader_blocker.js', { retries: 1 });
             if (blockerModule) {
-                initModuleOnce('uploader_blocker', () => blockerModule.initUploaderBlocker());
+                await initModuleOnce('uploader_blocker', () => blockerModule.initUploaderBlocker());
             }
 
             if (window.scriptSettings.enableGridView) {
                 const gridViewModule = await importModuleWithRetry('grid_view', 'modules/grid_view.js', { retries: 1 });
                 if (gridViewModule) {
-                    initModuleOnce('grid_view', () => gridViewModule.initGridView());
+                    await initModuleOnce('grid_view', () => gridViewModule.initGridView());
                 }
             }
         }
@@ -153,7 +161,7 @@ async function main() {
         if (hasSearchBox && !isSingleGalleryPage) {
             const searchModule = await importModuleWithRetry('search_enhancer', 'modules/search_enhancer.js', { retries: 1 });
             if (searchModule) {
-                initModuleOnce('search_enhancer', () => searchModule.initSearchEnhancer());
+                await initModuleOnce('search_enhancer', () => searchModule.initSearchEnhancer());
             }
         }
 

@@ -6,7 +6,7 @@
  * - 新增：在頁面底部增加載入狀態指示器。
  * - 重構：將單一項目從列表轉換為網格的邏輯提取到獨立函式中，以供重複使用。
  */
-import { fetchAndParsePage, getI18nMessages } from './utils.js';
+import { fetchAndParsePage, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
 
 let i18n = {};
 import { isUploaderBlocked, isTagBlocked } from './uploader_blocker.js';
@@ -22,6 +22,28 @@ let currentLoadedPageNumber = 1;
 let hasInitializedGridView = false;
 let isGridViewActive = false;
 let hasBoundScrollListener = false;
+let gridGenerationId = 0;
+
+/**
+ * 在分頁容器內尋找「下一頁」連結（支援新版 .searchnav 的 #unext / #dnext 語意 ID，以及傳統 .ptb / .ptt 的 ">" / "Next >"）
+ * @param {ParentNode} root - 文件或分頁容器
+ * @returns {HTMLAnchorElement|null}
+ */
+function findNextPageLink(root) {
+    if (!root) return null;
+    const semanticNext = root.querySelector('a#unext[href], a#dnext[href], .searchnav a[rel="next"][href]');
+    if (semanticNext) return semanticNext;
+
+    const paginations = root.querySelectorAll('.ptb, .ptt, .searchnav');
+    for (const pagination of paginations) {
+        const matched = Array.from(pagination.querySelectorAll('a[href]')).find(a => {
+            const text = a.textContent.trim();
+            return text === 'Next >' || text === '>' || a.id === 'unext' || a.id === 'dnext';
+        });
+        if (matched) return matched;
+    }
+    return null;
+}
 
 function buildGridViewCSS(columns) {
     const colCount = columns || window.scriptSettings.gridColumns || 5;
@@ -152,6 +174,12 @@ function buildGridViewCSS(columns) {
             box-sizing: border-box;
         }
         .exh-grid-info .ir {
+            display: inline-block;
+            width: 80px;
+            height: 16px;
+            vertical-align: middle;
+            background-image: url(${window.location.origin}/img/ir.png);
+            background-repeat: no-repeat;
             margin: 0 auto 8px;
         }
         .exh-grid-footer {
@@ -215,13 +243,6 @@ function buildGridViewCSS(columns) {
             border: 1px solid #ffd700;
             color: #fff8dc;
             font-weight: bold;
-        }
-        .ir {
-            display: inline-block;
-            width: 80px;
-            height: 16px;
-            vertical-align: middle;
-            background: url(https://s.exhentai.org/img/ir.png) no-repeat;
         }
         .exh-grid-page-divider {
             grid-column: 1 / -1;
@@ -331,7 +352,7 @@ function createGridItemFromRow(row) {
         const uploaderLink = row.querySelector('a[href*="/uploader/"]');
         const uploaderName = uploaderLink ? uploaderLink.textContent.trim() : '';
 
-        const tagElements = row.querySelectorAll('.gt, .gtl');
+        const tagElements = row.querySelectorAll('.gt, .gtl, .gtw');
         const rowTags = [];
         for (const tagNode of tagElements) {
             const tagTitle = tagNode.getAttribute('title');
@@ -356,10 +377,12 @@ function createGridItemFromRow(row) {
         const langTagDiv = row.querySelector('[title^="language:"]');
 
         if (!linkA || !titleDiv || !thumbImg) return null;
+        const safeHref = sanitizeSafeGalleryUrl(linkA.href);
+        if (!safeHref) return null;
 
         const gridItem = document.createElement('a');
         gridItem.className = 'exh-grid-item';
-        gridItem.href = linkA.href;
+        gridItem.href = safeHref;
         if (uploaderName) {
             gridItem.dataset.uploader = uploaderName;
         }
@@ -473,6 +496,7 @@ function createGridItemFromRow(row) {
         categoryRow.className = 'exh-grid-category-row';
         if (categoryDiv) {
             const clonedCategory = categoryDiv.cloneNode(true);
+            clonedCategory.classList.remove('cs');
             clonedCategory.classList.add('cn');
             categoryRow.appendChild(clonedCategory);
         }
@@ -481,8 +505,16 @@ function createGridItemFromRow(row) {
 
         if (ratingDiv) {
             const ratingEl = document.createElement('div');
-            ratingEl.className = 'ir';
-            ratingEl.style.cssText = ratingStyleAttr;
+            ratingEl.className = ratingDiv.className || 'ir';
+            if (!ratingEl.classList.contains('ir')) {
+                ratingEl.classList.add('ir');
+            }
+            if (ratingDiv.style && ratingDiv.style.backgroundPosition) {
+                ratingEl.style.backgroundPosition = ratingDiv.style.backgroundPosition;
+            } else if (ratingStyleAttr) {
+                const posMatch = ratingStyleAttr.match(/background-position\s*:\s*([^;]+)/i);
+                if (posMatch) ratingEl.style.backgroundPosition = posMatch[1].trim();
+            }
             infoDiv.appendChild(ratingEl);
         }
 
@@ -531,7 +563,13 @@ function createGridItemFromRow(row) {
 
                 if (originalTag && translationMap.has(originalTag)) {
                     const displayTag = translationMap.get(originalTag);
-                    const displayValue = displayTag.substring(displayTag.indexOf(':') + 1).trim();
+                    const origColonIdx = originalTag.indexOf(':');
+                    const origPrefix = origColonIdx > -1 ? originalTag.slice(0, origColonIdx).trim().toLowerCase() : '';
+                    const dispColonIdx = displayTag.indexOf(':');
+                    const dispPrefix = dispColonIdx > -1 ? displayTag.slice(0, dispColonIdx).trim().toLowerCase() : '';
+                    const displayValue = (origPrefix && dispPrefix === origPrefix)
+                        ? displayTag.substring(dispColonIdx + 1).trim()
+                        : displayTag.trim();
                     if (displayValue) {
                         clonedTag.textContent = displayValue;
                     }
@@ -553,21 +591,37 @@ function createGridItemFromRow(row) {
 }
 
 async function loadNextPage() {
-    if (isLoadingNextPage || !nextPageUrl) return;
+    if (isLoadingNextPage || !nextPageUrl || !isGridViewActive) return;
 
+    const sessionGen = gridGenerationId;
+    const targetUrl = nextPageUrl;
     isLoadingNextPage = true;
     const loader = document.getElementById('exh-grid-loader');
     if (loader) loader.textContent = i18n.gridLoadingNextPage || '正在載入下一頁...';
 
     try {
-        const doc = await fetchAndParsePage(nextPageUrl);
+        const doc = await fetchAndParsePage(targetUrl);
+        if (sessionGen !== gridGenerationId || !isGridViewActive) {
+            return;
+        }
         if (!doc) {
             throw new Error('無法抓取或解析下一頁的內容。');
         }
 
         const gridContainer = document.querySelector('.exh-grid-view');
-        const newRows = doc.querySelectorAll('.itg tbody > tr, .itg > div[class^="gl1"]');
-        if (newRows.length > 0 && gridContainer) {
+        if (!gridContainer || !gridContainer.isConnected) {
+            return;
+        }
+        const newRows = doc.querySelectorAll('.itg tbody > tr, .itg .gl1t, .itg > div[class^="gl1"]');
+        const validItems = [];
+        newRows.forEach(row => {
+            const gridItem = createGridItemFromRow(row);
+            if (gridItem) {
+                validItems.push(gridItem);
+            }
+        });
+
+        if (validItems.length > 0) {
             currentLoadedPageNumber += 1;
             const divider = document.createElement('div');
             divider.className = 'exh-grid-page-divider';
@@ -575,20 +629,13 @@ async function loadNextPage() {
                 ? i18n.gridPageDivider.replace('{page}', currentLoadedPageNumber)
                 : `第 ${currentLoadedPageNumber} 頁`;
             gridContainer.appendChild(divider);
+            validItems.forEach(item => gridContainer.appendChild(item));
         }
-
-        newRows.forEach(row => {
-            const gridItem = createGridItemFromRow(row);
-            if (gridItem) {
-                gridContainer.appendChild(gridItem);
-            }
-        });
 
         applyHideCompletedFilter();
         updateBackToTopVisibility();
 
-        const pagination = doc.querySelector('.ptb, .ptt, .searchnav');
-        const nextLink = pagination ? Array.from(pagination.querySelectorAll('a')).find(a => a.textContent.trim() === 'Next >') : null;
+        const nextLink = findNextPageLink(doc);
 
         if (nextLink && nextLink.href) {
             nextPageUrl = nextLink.href;
@@ -599,19 +646,19 @@ async function loadNextPage() {
         }
 
     } catch (error) {
+        if (sessionGen !== gridGenerationId) return;
         console.error('[ExH] 載入下一頁時發生錯誤:', error);
         if (loader) loader.textContent = i18n.gridLoadFailed || '載入失敗，請檢查主控台。';
         if (intersectionObserver) intersectionObserver.disconnect();
     } finally {
-        isLoadingNextPage = false;
+        if (sessionGen === gridGenerationId) {
+            isLoadingNextPage = false;
+        }
     }
 }
 
 function setupInfiniteScroll() {
-    const pagination = document.querySelector('.ptb, .ptt, .searchnav');
-    if (!pagination) return;
-
-    const nextLink = Array.from(pagination.querySelectorAll('a')).find(a => a.textContent.trim() === 'Next >');
+    const nextLink = findNextPageLink(document);
 
     if (nextLink && nextLink.href) {
         nextPageUrl = nextLink.href;
@@ -620,6 +667,7 @@ function setupInfiniteScroll() {
     }
 
     const gridContainer = document.querySelector('.exh-grid-view');
+    if (!gridContainer) return;
     const loader = document.createElement('div');
     loader.id = 'exh-grid-loader';
     loader.className = 'exh-grid-loader';
@@ -697,7 +745,7 @@ function setupBackToTopButton() {
         btn.id = 'exh-back-to-top-btn';
         btn.type = 'button';
         btn.textContent = '↑';
-        btn.title = 'Back to Top';
+        btn.title = i18n.gridBackToTopTitle || 'Back to Top';
         btn.addEventListener('click', () => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
@@ -724,12 +772,25 @@ function getBottomPaginator() {
     return null;
 }
 
-async function transformToGridView() {
+async function transformToGridView(expectedGen) {
     const originalTable = document.querySelector('.itg');
     if (!originalTable || document.querySelector('.exh-grid-view')) return;
 
     console.log('[ExH] 啟用網格視圖並設定無限滾動...');
-    injectGridViewCSS();
+    const [savedTagsRes, progressRes, savedGalleriesRes] = await Promise.all([
+        browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
+        browser.runtime.sendMessage({ type: 'get_reading_progress' }).catch(() => ({ progressMap: {} })),
+        browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] }))
+    ]);
+
+    if (
+        expectedGen !== gridGenerationId ||
+        !window.scriptSettings?.enableGridView ||
+        !originalTable.parentElement ||
+        document.querySelector('.exh-grid-view')
+    ) {
+        return;
+    }
 
     translationMap.clear();
     savedTagSet.clear();
@@ -737,11 +798,7 @@ async function transformToGridView() {
     readingProgressMap.clear();
     currentLoadedPageNumber = 1;
 
-    const [savedTagsRes, progressRes, savedGalleriesRes] = await Promise.all([
-        browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] })),
-        browser.runtime.sendMessage({ type: 'get_reading_progress' }).catch(() => ({ progressMap: {} })),
-        browser.runtime.sendMessage({ type: 'get_saved_galleries' }).catch(() => ({ galleries: [] }))
-    ]);
+    injectGridViewCSS();
 
     const savedTags = savedTagsRes?.tags || [];
     for (const tag of savedTags) {
@@ -765,7 +822,7 @@ async function transformToGridView() {
     const gridContainer = document.createElement('div');
     gridContainer.className = 'exh-grid-view';
 
-    const rows = originalTable.querySelectorAll('tbody > tr, div[class^="gl1"]');
+    const rows = originalTable.querySelectorAll('tbody > tr, .gl1t, div[class^="gl1"]');
     rows.forEach(row => {
         const gridItem = createGridItemFromRow(row);
         if (gridItem) {
@@ -809,22 +866,28 @@ export async function enableGridView() {
         injectGridViewCSS();
         return;
     }
+    const currentGen = ++gridGenerationId;
     try {
         i18n = await getI18nMessages('all');
     } catch (_) {}
-    await transformToGridView();
-    if (document.querySelector('.exh-grid-view')) {
+    if (currentGen !== gridGenerationId || !window.scriptSettings?.enableGridView) {
+        return;
+    }
+    await transformToGridView(currentGen);
+    if (currentGen === gridGenerationId && document.querySelector('.exh-grid-view')) {
         isGridViewActive = true;
         hasInitializedGridView = true;
     }
 }
 
 export function disableGridView() {
-    if (!isGridViewActive) return;
+    gridGenerationId += 1;
+    if (!isGridViewActive && !document.querySelector('.exh-grid-view')) return;
     const toolbar = document.querySelector('.exh-grid-toolbar');
     const gridContainer = document.querySelector('.exh-grid-view');
     const loader = document.getElementById('exh-grid-loader');
     const backToTopBtn = document.getElementById('exh-back-to-top-btn');
+    const gridStyle = document.getElementById('exh-grid-view-style');
     const originalTable = document.querySelector('.itg');
     const bottomPagenator = getBottomPaginator();
 
@@ -843,6 +906,7 @@ export function disableGridView() {
     if (gridContainer) gridContainer.remove();
     if (loader) loader.remove();
     if (backToTopBtn) backToTopBtn.remove();
+    if (gridStyle) gridStyle.remove();
     if (originalTable) {
         originalTable.style.display = originalTable.dataset.exhGridOriginalDisplay || '';
         delete originalTable.dataset.exhGridOriginalDisplay;
@@ -857,6 +921,7 @@ export function disableGridView() {
 export async function initGridView() {
     if (hasInitializedGridView) {
         console.warn('[ExH] 網格視圖模組已初始化，跳過重複執行。');
+        return;
     }
     await enableGridView();
 }
@@ -888,6 +953,7 @@ function syncGridBlockedState(uploaders, blockedTags) {
 }
 
 browser.runtime.onMessage.addListener((message) => {
+    if (!isGridViewActive) return;
     if (message.type === 'uploader_blocked') {
         const uploaderName = message.uploader;
         if (!uploaderName) return;
@@ -917,6 +983,7 @@ browser.runtime.onMessage.addListener((message) => {
 });
 
 browser.storage.onChanged.addListener((changes, area) => {
+    if (!isGridViewActive) return;
     if (area === 'local' && (changes.blockedUploaders || changes.blockedTags)) {
         const uploaders = changes.blockedUploaders ? (changes.blockedUploaders.newValue || []) : undefined;
         const blockedTags = changes.blockedTags ? (changes.blockedTags.newValue || []) : undefined;

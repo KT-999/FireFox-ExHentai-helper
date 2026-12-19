@@ -1,5 +1,36 @@
 # ExHentai 小幫手 - 更新履歷
 
+## [1.9.2] - 2026-12-19
+### 新增 (Added)
+- **正式版／開發版版本別識別徽章**：於 Popup 頂部版號處自動依擴充功能 ID 顯示 `v1.9.2 Release`（`ExHentai-helper@kenny`）或 `v1.9.2 DEV`（`ExHentai-helper@kenny.dev`）彩色識別徽章與完整 ID 提示，同步標示於啟動日誌與備份檔 `_meta.edition`，且 `publish_amo.py` 支援 `--dev` 一鍵打包／上架開發測試版。
+
+### 安全與權限強化 (Security & Permissions)
+- **收緊明文協定與強化發送端權限邊界**：`manifest.json` 與 `background.js` 右鍵選單全面由 `*://` 收緊為 `https://`，補齊 `https://forums.e-hentai.org/*` 以確保登出時能完整清除論壇工作階段 Cookie，並於 `background.js` 限制破壞性／批次管理訊息僅允許擴充功能內部特權頁面呼叫。
+- **修復 URL 清理遺漏與同源 `sessionStorage` 汙染防護**：修正 `background.js` `updateReadingProgress` 將未清理原始 `lastPageUrl` 寫回 `viewingHistory` 的漏洞；閱讀器讀寫 `sessionStorage` 返回網址、跳回目錄及網格視圖畫廊連結全面通過 `sanitizeSafeGalleryUrl` 驗證；強化 `blockedTags` 匯入與訊息之字串型別驗證，並防止備份匯出鍵名碰撞覆蓋。
+- **強化 `publish_amo.py` 打包與發布安全性**：改用 Python 標準庫 HTTPS 請求取代外部 `curl` 命令列（消除本機程序命令列 JWT 明文暴露與繁中 Windows `cp950` 解碼崩潰），加入 `manifest.json` 與 `CHANGELOG.md` 版號一致性驗證、含版號與日期之預設檔名，並明確排除殘留空目錄與雲端同步暫存檔。
+
+### 修正 (Fixed)
+- **消除背景儲存與前端非同步競態（Race Conditions）**：於 `background.js` 導入全域串列互斥佇列 `withStorageLock` 保護所有 `storage.local` 讀改寫操作，修復多分頁開書、快速翻頁與連續收藏／封鎖的更新遺失；為網格視圖開關／無限捲動、水平閱讀器槽位雙頁切換、垂直閱讀器載入佇列、語系載入及 Popup 各清單渲染全面導入世代序號（Generation ID），並修復 `content_script.js` 載入期 `cachedPageContext` 快取毒化問題。
+- **強化新版 ExHentai / E-Hentai DOM 選擇器相容性**：`history.js` 支援新版 Flexbox `#gdt.gt100`／`.gt200` CSS Sprite 縮圖並過濾 `blank.gif`；`grid_view.js` 補齊弱標籤 `.gtw` 封鎖檢查、支援新版 `.searchnav` `#unext`／`#dnext` 語意分頁連結、修正表站 `e-hentai.org` 評分星星載入裏站圖示破圖問題；`reader.js` 強化末頁進入時每頁張數推算與首圖逾時容錯，並修正雙頁模式自動翻頁於末頁無法自動停止及搜尋增強器 `~` OR 引號語法解析問題。
+- **9 國多語系硬編碼補齊與自動語系映射**：將閱讀器與網格視圖中殘留的硬編碼中／英文字串全面抽離並補齊 9 國語系（`zh_TW`, `en`, `ja`, `ko`, `de`, `es`, `fr`, `pt_BR`, `ru`），更新 `tags_io` 備份匯出入說明與計數文案，並修正 `zh-*`／`pt-*` 瀏覽器自動語系回退與統一語系白名單。
+
+### 移除 (Removed)
+- **封存並移除 Chrome 相容層 (`for_chrome/`)**：未來專注維護 Firefox 版本，已將 `for_chrome/` 封存移出專案目錄。
+
+## [1.9.1] - 2026-12-13
+### 安全與穩定性強化 (Security & Stability)
+- **防範備份匯入 XSS 與 Prototype Pollution**：於 `background.js`、`modules/history.js`、`popup/modules/history.js` 與 `popup/tags_io.js` 全面驗證畫廊／閱讀頁／縮圖網址協定與受信任網域（封鎖 `javascript:` 等惡意協定），過濾 `__proto__`／`constructor`／`prototype` 鍵並驗證匯入設定型別與範圍。
+- **修復 MV3 背景頁喚醒競態**：`background.js` 改以 `settingsCacheReady` 確保設定載入完成後再處理 `add_to_history`、`get_i18n_messages` 與 `cache_image`，避免休眠喚醒首筆紀錄意外截斷超過 200 筆的歷史紀錄。
+- **強化訊息驗證與錯誤隔離**：`background.js` `onMessage` 加上頂層 `try/catch`、輸入防呆與只對寫入操作建立 `galleryCache`；`content_script.js` 修正 `mainInProgress` 鎖定釋放與非同步模組初始化例外捕獲。
+
+### 修正 (Fixed)
+- **閱讀器快取與模式切換修復**：修正切換閱讀模式時誤將第 1 頁圖片快取到目前頁碼 URL 的快取汙染問題、從最後一頁進入閱讀器時 `imagesPerIndexPage` 計算錯誤、快速切換模式競態與 `#gdc` 非縮圖連結誤入清單。
+- **水平／垂直閱讀器修復**：修正 `keyPrev`/`keyNext` 大小寫比對、`teardownHorizontalReader` 狀態清理、垂直模式二次重載卡死與 `hidePreviewBar` 持久化、跨表／裡站返回圖示改用當前網域與文字備援。
+- **網格視圖與搜尋增強修復**：修正傳統 `.ptb`/`.ptt` 分頁器無限捲動、停用網格時清除 `.ir` 樣式表與 `loadNextPage` 競態、`initGridView` 重複執行漏 `return`，以及手動編輯 `#f_search` 時同步清理標籤拼圖。
+- **上傳者與標籤封鎖修復**：修正含空白字元的 `/uploader/John+Doe` 右鍵封鎖、`uploader_blocker.js` 納入弱標籤 `.gtw[title]`、`tag_translator.js` 支援跳脫單引號並與 `storage.onChanged` 即時同步。
+- **畫廊詳情頁與設定頁修復**：支援 Large 縮圖模式 `.gdtl` 並於無縮圖時仍注入收藏／切換網域／繼續閱讀按鈕；數字設定防 `NaN` 與越界夾緊；快捷鍵錄製略過單獨修飾鍵並支援 `Esc` 取消。
+- **打包與 Chrome 相容層更新**：強化 `publish_amo.py`（錨定腳本目錄、每次 API 請求重新簽發 JWT、驗證輪詢上限與正確退出碼）並將 `for_chrome/` 覆寫檔同步對齊至 `v1.9.1`。
+
 ## [1.9.0] - 2026-12-01
 ### 新增 (Added)
 - **閱讀器進階體驗**：

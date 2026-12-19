@@ -52,11 +52,11 @@
     "description": "Label for max history entries input."
   },
   "fitToWindow": {
-    "message": "Fit Image to Window (Horizontal):",
+    "message": "Fit Image to Window:",
     "description": "Label for fit to window checkbox."
   },
   "hidePreviewBar": {
-    "message": "Hide Preview Bar (Horizontal):",
+    "message": "Hide Bottom Control / Preview Bar:",
     "description": "Label for hide preview bar checkbox."
   },
   "themeMode": {
@@ -261,7 +261,7 @@
     "description": "Link to toggle the saved tags bar on search pages."
   },
   "importPlaceholder": {
-    "message": "Paste the exported i18n JSON content here...",
+    "message": "Paste exported backup JSON content here...",
     "description": "Placeholder text for the import textarea."
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "Success message after import."
   },
   "importSuccessAddOnly": {
-    "message": "✅ Import complete! Added {addedCount} new tags.",
+    "message": "✅ Import complete! Added {addedCount} items.",
     "description": "Success message when only adding tags."
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ Import complete! Updated {updatedCount} custom names.",
+    "message": "✅ Import complete! Updated {updatedCount} items.",
     "description": "Success message when only updating tags."
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "Error message when no valid data is found."
   },
   "importErrorNoAction": {
-    "message": "ℹ️ No action needed. All imported tags match existing data.",
+    "message": "ℹ️ No action needed. All imported items match existing data.",
     "description": "Message when no changes were made."
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "The title for the tags import/export page."
   },
   "exportHeader": {
-    "message": "Export Bookmarks",
+    "message": "Export Bookmarks & Settings",
     "description": "Header for the export section."
   },
   "exportDescription": {
-    "message": "Click the button below to generate data for all your saved bookmarks. You can back this up or import it on another device.",
+    "message": "Click below to generate a backup of your selected tag bookmarks, block lists, favorite galleries, reading progress, and settings. Copy the JSON or download a .json file.",
     "description": "Description for the export functionality."
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "Success message after copying to clipboard."
   },
   "importHeader": {
-    "message": "Import Bookmarks",
+    "message": "Import Bookmarks & Settings",
     "description": "Header for the import section."
   },
   "importDescription": {
-    "message": "Paste the previously exported JSON data into the field below and click 'Import'. This will add new bookmarks and update existing ones.",
+    "message": "Paste previously exported backup JSON below and click 'Import', or select a local .json backup file to merge.",
     "description": "Description for the import functionality."
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "Settings & Presets"
+  },
+  "readerJumpPageTitle": {
+    "message": "Click to jump to page"
+  },
+  "readerPreloadPrev": {
+    "message": "Prev {count}"
+  },
+  "readerPreloadNext": {
+    "message": "Next {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "Page {page}"
+  },
+  "readerReloading": {
+    "message": "Reloading..."
+  },
+  "readerErrImageNotFound": {
+    "message": "Image link not found"
+  },
+  "readerErrReloadFailed": {
+    "message": "Image reload failed"
+  },
+  "readerErrLoadFailed": {
+    "message": "Error loading image"
+  },
+  "gridBackToTopTitle": {
+    "message": "Back to Top"
   }
 }

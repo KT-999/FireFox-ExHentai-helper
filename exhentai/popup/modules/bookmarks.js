@@ -6,10 +6,15 @@ const tagFilterSelect = document.getElementById('tag-filter-select');
 const tagSearchInput = document.getElementById('tag-search-input');
 const blockedUploadersListContainer = document.getElementById('blocked-uploaders-list');
 const blockedTagsListContainer = document.getElementById('blocked-tags-list');
+let savedTagsRenderGen = 0;
+let blockedUploadersRenderGen = 0;
+let blockedTagsRenderGen = 0;
 
 
 export const renderSavedTags = async () => {
-    const { tags } = await browser.runtime.sendMessage({ type: 'get_saved_tags' });
+    const currentGen = ++savedTagsRenderGen;
+    const { tags = [] } = (await browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] }))) || {};
+    if (currentGen !== savedTagsRenderGen) return;
 
     const categoryOrder = ['language', 'parody', 'group', 'artist'];
     tags.sort((a, b) => {
@@ -28,23 +33,11 @@ export const renderSavedTags = async () => {
         return colonIndex > -1 ? tagString.substring(colonIndex + 1).trim() : tagString;
     };
 
-    const categoryFilter = tagFilterSelect.value;
+    let categoryFilter = tagFilterSelect.value || 'all';
     const searchTerm = tagSearchInput.value.toLowerCase().trim();
 
-    const categoryFilteredTags = categoryFilter === 'all'
-        ? tags
-        : tags.filter(t => t.original.startsWith(categoryFilter + ':'));
-
-    const finalFilteredTags = searchTerm === ''
-        ? categoryFilteredTags
-        : categoryFilteredTags.filter(t => {
-            const originalValue = getTagValue(t.original).toLowerCase();
-            const displayValue = getTagValue(t.display).toLowerCase();
-            return originalValue.includes(searchTerm) || displayValue.includes(searchTerm);
-        });
-
     if (searchTerm === '') {
-        const categories = [...new Set(tags.map(t => t.original.split(':')[0]))];
+        const categories = [...new Set(tags.map(t => (t.original.includes(':') ? t.original.split(':')[0] : 'other')))];
         categories.sort((a, b) => {
             const indexA = categoryOrder.indexOf(a);
             const indexB = categoryOrder.indexOf(b);
@@ -54,7 +47,7 @@ export const renderSavedTags = async () => {
             return a.localeCompare(b);
         });
 
-        const currentFilterValue = tagFilterSelect.value;
+        const currentFilterValue = categoryFilter;
         clearElement(tagFilterSelect);
 
         const showAllOption = document.createElement('option');
@@ -68,8 +61,27 @@ export const renderSavedTags = async () => {
             option.textContent = cat;
             tagFilterSelect.appendChild(option);
         });
-        tagFilterSelect.value = currentFilterValue;
+        const validFilterValues = new Set(['all', ...categories]);
+        categoryFilter = validFilterValues.has(currentFilterValue) ? currentFilterValue : 'all';
+        tagFilterSelect.value = categoryFilter;
     }
+
+    const categoryFilteredTags = categoryFilter === 'all'
+        ? tags
+        : tags.filter(t => {
+            if (t.original.includes(':')) {
+                return t.original.startsWith(categoryFilter + ':');
+            }
+            return categoryFilter === 'other';
+        });
+
+    const finalFilteredTags = searchTerm === ''
+        ? categoryFilteredTags
+        : categoryFilteredTags.filter(t => {
+            const originalValue = getTagValue(t.original).toLowerCase();
+            const displayValue = getTagValue(t.display).toLowerCase();
+            return originalValue.includes(searchTerm) || displayValue.includes(searchTerm);
+        });
 
     clearElement(tagListContainer);
     if (!finalFilteredTags || finalFilteredTags.length === 0) {
@@ -101,8 +113,12 @@ export const renderSavedTags = async () => {
         if (tag.original !== tag.display) {
             const displayText = document.createElement('span');
             displayText.className = 'tag-display-text';
-            const displayLabel = tag.display.includes(':')
-                ? tag.display.split(':').slice(1).join(':').trim()
+            const origColonIdx = tag.original.indexOf(':');
+            const origPrefix = origColonIdx > -1 ? tag.original.slice(0, origColonIdx).trim().toLowerCase() : '';
+            const dispColonIdx = tag.display.indexOf(':');
+            const dispPrefix = dispColonIdx > -1 ? tag.display.slice(0, dispColonIdx).trim().toLowerCase() : '';
+            const displayLabel = (origPrefix && dispPrefix === origPrefix)
+                ? tag.display.slice(dispColonIdx + 1).trim()
                 : tag.display.trim();
             displayText.textContent = `(${displayLabel})`;
             displayWrapper.appendChild(displayText);
@@ -113,7 +129,7 @@ export const renderSavedTags = async () => {
         actionsWrapper.className = 'tag-item-actions';
         const editBtn = document.createElement('button');
         editBtn.className = 'tag-item-btn';
-        editBtn.innerHTML = '&#9998;';
+        editBtn.textContent = '✎';
         editBtn.title = getMessage('editDisplayNameTitle');
         editBtn.dataset.action = 'edit';
         editBtn.dataset.originalTag = tag.original;
@@ -133,7 +149,9 @@ export const renderSavedTags = async () => {
 };
 
 export const renderBlockedUploaders = async () => {
-    const { uploaders } = await browser.runtime.sendMessage({ type: 'get_blocked_uploaders' });
+    const currentGen = ++blockedUploadersRenderGen;
+    const { uploaders } = (await browser.runtime.sendMessage({ type: 'get_blocked_uploaders' }).catch(() => ({ uploaders: [] }))) || {};
+    if (currentGen !== blockedUploadersRenderGen) return;
     clearElement(blockedUploadersListContainer);
 
     if (!uploaders || uploaders.length === 0) {
@@ -176,7 +194,9 @@ export const renderBlockedUploaders = async () => {
  */
 export const renderBlockedTags = async () => {
     if (!blockedTagsListContainer) return;
-    const { blockedTags } = await browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] }));
+    const currentGen = ++blockedTagsRenderGen;
+    const { blockedTags } = (await browser.runtime.sendMessage({ type: 'get_blocked_tags' }).catch(() => ({ blockedTags: [] }))) || {};
+    if (currentGen !== blockedTagsRenderGen) return;
     clearElement(blockedTagsListContainer);
 
     if (!blockedTags || blockedTags.length === 0) {
@@ -234,9 +254,10 @@ const handleEditTag = (editBtn) => {
     const currentDisplay = editBtn.dataset.currentDisplay;
 
     const defaultTagValue = extractTagValue(originalTag); // 例如 "language:chinese" -> "chinese"
+    const hasNamespace = originalTag.includes(':');
     const currentText = (originalTag === currentDisplay)
         ? defaultTagValue
-        : extractTagValue(currentDisplay);
+        : (hasNamespace ? extractTagValue(currentDisplay) : currentDisplay.trim());
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -323,15 +344,16 @@ const handleClearTags = async () => {
 };
 
 const openIoPage = async () => {
+    const ioUrl = browser.runtime.getURL('popup/tags_io.html');
     try {
         const [currentTab] = await browser.tabs.query({ active: true, currentWindow: true });
         browser.tabs.create({
-            url: 'tags_io.html',
+            url: ioUrl,
             index: currentTab ? currentTab.index + 1 : undefined
         });
     } catch (error) {
         console.error("開啟分頁時發生錯誤:", error);
-        browser.tabs.create({ url: 'tags_io.html' });
+        browser.tabs.create({ url: ioUrl });
     }
 };
 

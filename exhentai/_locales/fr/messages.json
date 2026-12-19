@@ -52,11 +52,11 @@
     "description": "Étiquette pour le champ de saisie du nombre maximum d'entrées d'historique."
   },
   "fitToWindow": {
-    "message": "Ajuster l'image à la fenêtre (Horizontal) :",
+    "message": "Adapter l'image à la fenêtre :",
     "description": "Étiquette pour la case à cocher d'ajustement à la fenêtre."
   },
   "hidePreviewBar": {
-    "message": "Masquer la barre d'aperçu (Horizontal) :",
+    "message": "Masquer la barre inférieure de contrôle / d'aperçu :",
     "description": "Étiquette pour la case à cocher pour masquer la barre d'aperçu."
   },
   "themeMode": {
@@ -76,7 +76,7 @@
     "description": "Option pour le thème sombre."
   },
   "uiLanguage": {
-    "message": "UI Language:",
+    "message": "Langue de l'interface (UI Language) :",
     "description": "Étiquette pour la sélection de la langue de l'interface utilisateur."
   },
   "langSystem": {
@@ -261,7 +261,7 @@
     "description": "Lien pour basculer la barre des tags enregistrés sur les pages de recherche."
   },
   "importPlaceholder": {
-    "message": "Collez le contenu JSON i18n exporté ici...",
+    "message": "Collez ici le contenu JSON de sauvegarde...",
     "description": "Texte de remplacement pour la zone de texte d'importation."
   },
   "importSubmitButton": {
@@ -273,11 +273,11 @@
     "description": "Message de succès après l'importation."
   },
   "importSuccessAddOnly": {
-    "message": "✅ Importation terminée ! {addedCount} nouveaux tags ajoutés.",
+    "message": "✅ Importation terminée ! {addedCount} éléments ajoutés.",
     "description": "Message de succès lors de l'ajout de tags uniquement."
   },
   "importSuccessUpdateOnly": {
-    "message": "✅ Importation terminée ! {updatedCount} noms personnalisés mis à jour.",
+    "message": "✅ Importation terminée ! {updatedCount} éléments mis à jour.",
     "description": "Message de succès lors de la mise à jour de tags uniquement."
   },
   "importErrorInvalidJson": {
@@ -289,7 +289,7 @@
     "description": "Message d'erreur lorsqu'aucune donnée valide n'est trouvée."
   },
   "importErrorNoAction": {
-    "message": "ℹ️ Aucune action nécessaire. Tous les tags importés correspondent aux données existantes.",
+    "message": "ℹ️ Aucune action requise. Toutes les données correspondent déjà.",
     "description": "Message lorsqu'aucune modification n'a été apportée."
   },
   "searchTagsPlaceholder": {
@@ -301,11 +301,11 @@
     "description": "Le titre de la page d'importation/exportation des tags."
   },
   "exportHeader": {
-    "message": "Exporter les Favoris",
+    "message": "Exporter favoris et paramètres",
     "description": "En-tête de la section d'exportation."
   },
   "exportDescription": {
-    "message": "Cliquez sur le bouton ci-dessous pour générer les données de tous vos favoris enregistrés. Vous pouvez les sauvegarder ou les importer sur un autre appareil.",
+    "message": "Génère une sauvegarde des tags favoris, listes de blocage, galeries favorites, progressions de lecture et paramètres sélectionnés.",
     "description": "Description de la fonctionnalité d'exportation."
   },
   "generateExportButton": {
@@ -321,11 +321,11 @@
     "description": "Message de succès après la copie dans le presse-papiers."
   },
   "importHeader": {
-    "message": "Importer les Favoris",
+    "message": "Importer favoris et paramètres",
     "description": "En-tête de la section d'importation."
   },
   "importDescription": {
-    "message": "Collez les données JSON précédemment exportées dans le champ ci-dessous et cliquez sur 'Importer'. Cela ajoutera de nouveaux favoris et mettra à jour ceux qui existent déjà.",
+    "message": "Collez le JSON de sauvegarde ci-dessous et cliquez sur « Importer », ou sélectionnez un fichier .json local.",
     "description": "Description de la fonctionnalité d'importation."
   },
   "manageTagsIoButton": {
@@ -683,5 +683,32 @@
   },
   "ioScopeSettings": {
     "message": "Paramètres et préréglages"
+  },
+  "readerJumpPageTitle": {
+    "message": "Cliquer pour aller à une page"
+  },
+  "readerPreloadPrev": {
+    "message": "Préc. {count}"
+  },
+  "readerPreloadNext": {
+    "message": "Suiv. {count}"
+  },
+  "readerPagePlaceholder": {
+    "message": "Page {page}"
+  },
+  "readerReloading": {
+    "message": "Rechargement..."
+  },
+  "readerErrImageNotFound": {
+    "message": "Lien de l'image introuvable"
+  },
+  "readerErrReloadFailed": {
+    "message": "Échec du rechargement de l'image"
+  },
+  "readerErrLoadFailed": {
+    "message": "Erreur lors du chargement de l'image"
+  },
+  "gridBackToTopTitle": {
+    "message": "Haut de page"
   }
 }
