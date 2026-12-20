@@ -4,6 +4,7 @@
  * - 新增：使用 sessionStorage 進行防禦性初始化，儲存「返回目錄」連結以應對因網站不穩定造成的頁面重整。
  */
 import { fetchAndParsePage, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
+import { extractOriginalImageUrlFromDoc } from './reader_shared.js';
 
 const THEME_STYLE_ID = 'exh-helper-theme-style';
 const SESSION_STORAGE_KEY_PREFIX = 'exh_backToGalleryUrl_';
@@ -256,8 +257,17 @@ async function runReader() {
             window.navigationContext.preloadedPages = new Map();
         }
 
-        // 僅在尚未翻頁（URL 與初始載入頁一致）時，將原始 #img 寫入快取，避免切換閱讀模式時快取汙染
+        // 僅在尚未翻頁（URL 與初始載入頁一致）時，將原始 #img 與原圖連結寫入快取，避免切換閱讀模式時快取汙染
         const cleanCurrentUrl = window.location.origin + window.location.pathname;
+        if (!window.navigationContext.originalImageMap) {
+            window.navigationContext.originalImageMap = new Map();
+        }
+        if (cleanCurrentUrl === INITIAL_ENTRY_PAGE_URL) {
+            const initialOrigUrl = extractOriginalImageUrlFromDoc(document, cleanCurrentUrl);
+            if (initialOrigUrl) {
+                window.navigationContext.originalImageMap.set(cleanCurrentUrl, initialOrigUrl);
+            }
+        }
         if (initialImgEl && initialImgEl.src && cleanCurrentUrl === INITIAL_ENTRY_PAGE_URL) {
             window.navigationContext.preloadedPages.set(cleanCurrentUrl, initialImgEl.src);
             browser.runtime.sendMessage({

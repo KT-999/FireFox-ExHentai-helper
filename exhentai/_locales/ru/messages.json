@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "Наверх"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 Скачать (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "Скачать всю галерею в .cbz / .zip (с ComicInfo.xml)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 CBZ"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 Скачивание архива галереи"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "Нажмите для смены формата (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "Индексация страниц ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "Загрузка изображений ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "Упаковка архива..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ Загрузка завершена ({done}/{total} изобр.)"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ Упаковано {done}/{total} изобр. (ошибок: {failed})"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ Загрузка отменена"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ Ошибка загрузки архива"
+  },
+  "cbzCancelBtn": {
+    "message": "Отмена"
+  },
+  "cbzCloseBtn": {
+    "message": "Закрыть"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 Предпросмотр"
+  },
+  "quickPeekBtnTitle": {
+    "message": "Быстрый просмотр миниатюр, тегов и информации"
+  },
+  "quickPeekLoading": {
+    "message": "Загрузка предпросмотра..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ Не удалось загрузить предпросмотр"
+  },
+  "quickPeekOpenGallery": {
+    "message": "Открыть галерею ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ Читать с 1-й стр."
+  },
+  "quickPeekPagesCount": {
+    "message": "{count} стр."
+  },
+  "quickPeekUploaderLabel": {
+    "message": "Загрузил: "
+  },
+  "quickPeekTagsHeader": {
+    "message": "Все теги"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "Миниатюры (нажмите для чтения со страницы)"
+  },
+  "quickPeekNoTags": {
+    "message": "Нет тегов"
+  },
+  "quickPeekCloseTitle": {
+    "message": "Закрыть предпросмотр (Esc)"
+  },
+  "preferOriginalDownload": {
+    "message": "Предпочитать скачивание оригинала без сжатия:"
+  },
+  "readerBtnOriginalOn": {
+    "message": "Ориг: Вкл"
+  },
+  "readerBtnOriginalOff": {
+    "message": "Ориг: Выкл"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "Переключить приоритет оригинальных изображений при скачивании"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 Торрент / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "Открыть помощник Torrent (.torrent) и H@H Archiver"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 Помощник Torrent и H@H Archiver"
+  },
+  "archiveHelperLoading": {
+    "message": "Загрузка данных торрента и архива..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ Не удалось загрузить данные торрента или архива"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "Торрент-файлы (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "Для этой галереи нет доступных торрентов."
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ Скачать .torrent"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "Открыть страницу торрентов ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "Удалённая загрузка H@H и Archiver (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "Открыть Archiver ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H Оригинал"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ Запрос H@H отправлен: {detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ Ошибка отправки запроса H@H"
   }
 }

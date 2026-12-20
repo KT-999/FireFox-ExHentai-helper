@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
   "description": "__MSG_extensionDescription__",
-  "version": "1.9.2",
+  "version": "2.0.0",
   "default_locale": "en",
   "developer": {
     "name": "KT-999",
@@ -20,7 +20,8 @@
   "host_permissions": [
     "https://exhentai.org/*",
     "https://e-hentai.org/*",
-    "https://forums.e-hentai.org/*"
+    "https://forums.e-hentai.org/*",
+    "https://*.hath.network/*"
   ],
   "action": {
     "default_icon": "icons/icon-48.png",
@@ -32,7 +33,8 @@
     "open_in_tab": true
   },
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["background.js"],
+    "type": "module"
   },
   "content_scripts": [
     {
@@ -43,15 +45,22 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "modules/gallery_downloader.js",
         "modules/grid_view.js",
         "modules/history.js",
+        "modules/quick_peek.js",
         "modules/reader.js",
         "modules/reader_horizontal.js",
+        "modules/reader_shared.js",
         "modules/reader_vertical.js",
         "modules/search_enhancer.js",
         "modules/tag_translator.js",
+        "modules/torrent_archiver_helper.js",
         "modules/uploader_blocker.js",
-        "modules/utils.js"
+        "modules/utils.js",
+        "shared/settings_schema.js",
+        "shared/tag_utils.js",
+        "shared/url_validator.js"
       ],
       "matches": ["https://exhentai.org/*", "https://e-hentai.org/*"]
     }

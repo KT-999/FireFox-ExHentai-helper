@@ -1,29 +1,9 @@
 // popup/modules/ui.js
+import { VALID_UI_LANGUAGES, buildLocaleCandidates } from '../../shared/settings_schema.js';
 
 let messages = {};
 let fallbackMessages = {};
 let uiLocaleGeneration = 0;
-
-const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh_TW', 'es', 'ja', 'ko', 'de', 'fr', 'pt_BR', 'ru']);
-
-/**
- * 將語系代碼轉換為依優先順序嘗試的 _locales 資料夾清單（支援 zh_* -> zh_TW 與 pt_* -> pt_BR）
- * @param {string} rawLang - 語系代碼
- * @returns {string[]}
- */
-const buildUiLocaleCandidates = (rawLang) => {
-    const locale = String(rawLang || 'en').replace('-', '_');
-    const base = locale.split('_')[0].toLowerCase();
-    const candidates = [locale];
-    if (base === 'zh' && locale !== 'zh_TW') {
-        candidates.push('zh_TW');
-    } else if (base === 'pt' && locale !== 'pt_BR') {
-        candidates.push('pt_BR');
-    } else if (base && base !== locale) {
-        candidates.push(base);
-    }
-    return candidates;
-};
 
 export const getMessage = (key, substitutions) => {
     let message = messages[key]?.message || fallbackMessages[key]?.message || key;
@@ -89,7 +69,7 @@ export const loadLocaleMessages = async () => {
     }
 
     let loadedMessages = null;
-    for (const candidate of buildUiLocaleCandidates(lang)) {
+    for (const candidate of buildLocaleCandidates(lang)) {
         try {
             const localeUrl = browser.runtime.getURL(`_locales/${candidate}/messages.json`);
             const response = await fetch(localeUrl);

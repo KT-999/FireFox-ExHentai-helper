@@ -2,6 +2,10 @@
  * 通用工具函式模組 (v1.1)
  */
 
+import { sanitizeGalleryUrl, extractGalleryIdFromUrl } from '../shared/url_validator.js';
+
+export { extractGalleryIdFromUrl };
+
 export const delay = ms => new Promise(res => setTimeout(res, ms));
 
 const domParser = new DOMParser();
@@ -11,15 +15,19 @@ function getFirstMatch(content, regex) {
     return match ? match[1] : null;
 }
 
-export async function fetchAndParsePage(pageUrl, maxRetries = 3) {
+export async function fetchAndParsePage(pageUrl, maxRetries = 3, signal = null) {
     const retries = Number.isInteger(maxRetries) && maxRetries > 0 ? maxRetries : 1;
     for (let i = 0; i < retries; i++) {
+        if (signal?.aborted) return null;
         try {
-            const response = await fetch(pageUrl, { cache: 'no-cache' });
+            const response = await fetch(pageUrl, { cache: 'no-cache', signal });
             if (!response.ok) throw new Error(`HTTP 請求失敗: ${response.status}`);
             const htmlText = await response.text();
             return domParser.parseFromString(htmlText, 'text/html');
         } catch (error) {
+            if (signal?.aborted || error?.name === 'AbortError') {
+                return null;
+            }
             console.warn(`[ExH] 讀取頁面失敗 (${pageUrl}), 第 ${i + 1} 次嘗試...`, error.message);
             if (i < retries - 1) await delay(1000 * (i + 1));
             else {
@@ -28,17 +36,20 @@ export async function fetchAndParsePage(pageUrl, maxRetries = 3) {
             }
         }
     }
+    return null;
 }
 
 /**
- * 當圖片載入失敗時，透過 E-Hentai/ExHentai 的 nl 參數或 JSON API 取得備用圖片伺服器連結
+ * 透過 E-Hentai/ExHentai 的 ?nl= 換線參數或 /api.php 取得備用圖片伺服器連結
  * @param {string} pageUrl - 圖片所在的閱讀頁網址
- * @param {HTMLImageElement} imgElement - 要更新 src 的圖片 DOM 元素
- * @returns {Promise<boolean>} 是否成功取得新圖片網址
+ * @param {string} [previousSrc=''] - 先前載入失敗的圖片網址（用於比對是否已換新網址）
+ * @param {AbortSignal|null} [signal=null] - 可選的中止訊號
+ * @returns {Promise<string|null>} 成功時回傳新的圖片網址，否則回傳 null
  */
-export async function reloadImageFromAPI(pageUrl, imgElement) {
+export async function resolveReloadedImageUrl(pageUrl, previousSrc = '', signal = null) {
     try {
-        const doc = await fetchAndParsePage(pageUrl, 2);
+        if (signal?.aborted) return null;
+        const doc = await fetchAndParsePage(pageUrl, 2, signal);
         if (!doc) throw new Error("無法重新抓取頁面文檔。");
 
         const nlLink = doc.querySelector('#loadfail, a[onclick*="nl("]');
@@ -48,11 +59,10 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
         if (nl) {
             const reloadUrl = new URL(pageUrl, window.location.origin);
             reloadUrl.searchParams.set('nl', nl);
-            const reloadDoc = await fetchAndParsePage(reloadUrl.href, 2);
+            const reloadDoc = await fetchAndParsePage(reloadUrl.href, 2, signal);
             const reloadedImgSrc = reloadDoc?.getElementById('img')?.src;
             if (reloadedImgSrc) {
-                imgElement.src = reloadedImgSrc;
-                return true;
+                return reloadedImgSrc;
             }
         }
 
@@ -76,7 +86,8 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
             const response = await fetch('/api.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal,
             });
             if (response.ok) {
                 const data = await response.json();
@@ -90,24 +101,39 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
                     apiImgSrc = data.i;
                 }
                 if (apiImgSrc) {
-                    imgElement.src = apiImgSrc;
-                    return true;
+                    return apiImgSrc;
                 }
             }
         }
 
         // 策略 3：若上述皆未取得，但重新抓取的頁面 #img 網址已更新，則直接採用
         const fallbackSrc = doc.getElementById('img')?.src;
-        if (fallbackSrc && fallbackSrc !== imgElement.src) {
-            imgElement.src = fallbackSrc;
-            return true;
+        if (fallbackSrc && fallbackSrc !== previousSrc) {
+            return fallbackSrc;
         }
 
         throw new Error("找不到可用的備用圖片連結。");
     } catch (error) {
-        console.error(`[ExH] 圖片智慧重載失敗:`, error);
-        return false;
+        if (!signal?.aborted && error?.name !== 'AbortError') {
+            console.error(`[ExH] 圖片智慧重載失敗:`, error);
+        }
+        return null;
     }
+}
+
+/**
+ * 當圖片載入失敗時，透過 E-Hentai/ExHentai 的 nl 參數或 JSON API 取得備用圖片伺服器連結
+ * @param {string} pageUrl - 圖片所在的閱讀頁網址
+ * @param {HTMLImageElement} imgElement - 要更新 src 的圖片 DOM 元素
+ * @returns {Promise<boolean>} 是否成功取得新圖片網址
+ */
+export async function reloadImageFromAPI(pageUrl, imgElement) {
+    const newSrc = await resolveReloadedImageUrl(pageUrl, imgElement?.src || '');
+    if (newSrc && imgElement) {
+        imgElement.src = newSrc;
+        return true;
+    }
+    return false;
 }
 
 /**
@@ -116,21 +142,7 @@ export async function reloadImageFromAPI(pageUrl, imgElement) {
  * @returns {string} 驗證通過的網址，否則回傳空字串
  */
 export function sanitizeSafeGalleryUrl(rawUrl) {
-    if (typeof rawUrl !== 'string') return '';
-    const trimmed = rawUrl.trim();
-    if (!trimmed) return '';
-    try {
-        const parsed = new URL(trimmed);
-        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-        const host = parsed.hostname.toLowerCase();
-        const isTrusted =
-            host === 'exhentai.org' || host.endsWith('.exhentai.org') ||
-            host === 'e-hentai.org' || host.endsWith('.e-hentai.org') ||
-            host === '127.0.0.1' || host === 'localhost';
-        return isTrusted ? parsed.href : '';
-    } catch {
-        return '';
-    }
+    return sanitizeGalleryUrl(rawUrl);
 }
 
 export function parseImageUrlFromStyle(styleString) {

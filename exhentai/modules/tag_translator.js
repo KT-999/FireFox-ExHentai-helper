@@ -4,6 +4,7 @@
  * - 新增：於書籍詳細頁面的上傳者 (#gdn) 旁提供一鍵封鎖/解除封鎖按鈕。
  */
 import { getI18nMessages } from './utils.js';
+import { formatTranslatedTagDisplayValue } from '../shared/tag_utils.js';
 
 let hasInitializedTagTranslator = false;
 
@@ -219,14 +220,7 @@ async function runTranslation() {
 
         // 5. 如果這個原始標籤存在於我們的映射表中，就進行替換
         if (translationMap.has(originalTag)) {
-            const displayTag = translationMap.get(originalTag);
-            const origColonIdx = originalTag.indexOf(':');
-            const origPrefix = origColonIdx > -1 ? originalTag.slice(0, origColonIdx).trim().toLowerCase() : '';
-            const dispColonIdx = displayTag.indexOf(':');
-            const dispPrefix = dispColonIdx > -1 ? displayTag.slice(0, dispColonIdx).trim().toLowerCase() : '';
-            const displayValue = (origPrefix && dispPrefix === origPrefix)
-                ? displayTag.substring(dispColonIdx + 1).trim()
-                : displayTag.trim();
+            const displayValue = formatTranslatedTagDisplayValue(originalTag, translationMap.get(originalTag));
             if (displayValue) {
                 link.textContent = displayValue;
             }

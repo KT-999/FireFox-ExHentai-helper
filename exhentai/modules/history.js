@@ -3,7 +3,9 @@
  * - 修正：防止因頁面載入或導覽觸發多次紀錄，導致歷史紀錄出現重複項目。
  * - 更新：標準化紀錄的 URL，移除查詢參數，確保同一本書只會有一筆紀錄。
  */
-import { parseImageUrlFromStyle, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
+import { parseImageUrlFromStyle, getI18nMessages, sanitizeSafeGalleryUrl, extractGalleryIdFromUrl } from './utils.js';
+import { startGalleryArchiveDownload } from './gallery_downloader.js';
+import { openTorrentArchiverHelperModal } from './torrent_archiver_helper.js';
 
 let hasRecorded = false; // 新增旗標，防止重複紀錄
 let hasInitializedHistory = false;
@@ -225,6 +227,96 @@ async function injectSwitchDomainButton() {
     targetContainer.appendChild(link);
 }
 
+/**
+ * 在畫廊詳細頁面注入整本畫廊打包下載按鈕（.cbz / .zip，含 ComicInfo.xml）
+ * @param {string} galleryUrl - 乾淨的畫廊目錄網址
+ */
+async function injectGalleryArchiveDownloadButton(galleryUrl) {
+    if (!galleryUrl || document.getElementById('exh-download-cbz-btn')) return;
+    const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
+    if (!targetContainer) return;
+
+    const i18n = await getI18nMessages(['downloadGalleryCbzBtn', 'downloadGalleryCbzTitle']);
+    if (document.getElementById('exh-download-cbz-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'exh-download-cbz-btn';
+    btn.type = 'button';
+    btn.textContent = i18n.downloadGalleryCbzBtn || '📦 打包下載 (.cbz)';
+    btn.title = i18n.downloadGalleryCbzTitle || '打包下載整本畫廊 (.cbz / .zip，含 ComicInfo.xml)';
+    Object.assign(btn.style, {
+        marginTop: '8px',
+        marginRight: '8px',
+        padding: '5px 12px',
+        borderRadius: '6px',
+        fontSize: '12px',
+        fontWeight: 'bold',
+        cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        backgroundColor: 'rgba(16, 185, 129, 0.16)',
+        color: '#6ee7b7',
+        border: '1px solid rgba(52, 211, 153, 0.5)',
+        transition: 'background-color 0.2s ease',
+    });
+    btn.addEventListener('mouseenter', () => {
+        btn.style.backgroundColor = 'rgba(16, 185, 129, 0.28)';
+    });
+    btn.addEventListener('mouseleave', () => {
+        btn.style.backgroundColor = 'rgba(16, 185, 129, 0.16)';
+    });
+    btn.addEventListener('click', () => {
+        startGalleryArchiveDownload({ galleryUrl });
+    });
+    targetContainer.appendChild(btn);
+}
+
+/**
+ * 在畫廊詳細頁面注入「種子 (.torrent) / H@H 歸檔 (archiver.php)」輔助面板按鈕
+ * @param {string} galleryUrl - 乾淨的畫廊目錄網址
+ */
+async function injectTorrentArchiverHelperButton(galleryUrl) {
+    if (!galleryUrl || document.getElementById('exh-archive-helper-btn')) return;
+    const targetContainer = document.getElementById('gd2') || document.getElementById('gmid');
+    if (!targetContainer) return;
+
+    const i18n = await getI18nMessages(['archiveHelperBtn', 'archiveHelperBtnTitle']);
+    if (document.getElementById('exh-archive-helper-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'exh-archive-helper-btn';
+    btn.type = 'button';
+    btn.textContent = i18n.archiveHelperBtn || '🧲 種子 / H@H';
+    btn.title = i18n.archiveHelperBtnTitle || '開啟種子 (.torrent) 與 H@H 歸檔下載輔助面板';
+    Object.assign(btn.style, {
+        marginTop: '8px',
+        marginRight: '8px',
+        padding: '5px 12px',
+        borderRadius: '6px',
+        fontSize: '12px',
+        fontWeight: 'bold',
+        cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        backgroundColor: 'rgba(168, 85, 247, 0.16)',
+        color: '#d8b4fe',
+        border: '1px solid rgba(192, 132, 252, 0.5)',
+        transition: 'background-color 0.2s ease',
+    });
+    btn.addEventListener('mouseenter', () => {
+        btn.style.backgroundColor = 'rgba(168, 85, 247, 0.3)';
+    });
+    btn.addEventListener('mouseleave', () => {
+        btn.style.backgroundColor = 'rgba(168, 85, 247, 0.16)';
+    });
+    btn.addEventListener('click', () => {
+        openTorrentArchiverHelperModal(galleryUrl, document);
+    });
+    targetContainer.appendChild(btn);
+}
+
 function performRecordHistory(titleEl, thumbnailSrc, language) {
     if (hasRecorded) {
         return; // 如果已經紀錄過，就直接返回
@@ -237,8 +329,7 @@ function performRecordHistory(titleEl, thumbnailSrc, language) {
         cleanUrl.search = '';
         cleanUrl.hash = '';
 
-        const gidMatch = window.location.pathname.match(/\/g\/(\d+)\//);
-        const galleryId = gidMatch ? gidMatch[1] : null;
+        const galleryId = extractGalleryIdFromUrl(cleanUrl.href);
         const totalPages = extractTotalPagesFromGallery();
 
         const historyItem = {
@@ -261,6 +352,8 @@ function performRecordHistory(titleEl, thumbnailSrc, language) {
             totalPages: totalPages || 0,
         });
         injectSwitchDomainButton();
+        injectGalleryArchiveDownloadButton(cleanUrl.href);
+        injectTorrentArchiverHelperButton(cleanUrl.href);
 
         if (galleryId) {
             injectContinueReadingBanner(galleryId, totalPages);

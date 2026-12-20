@@ -2,63 +2,8 @@
  * 處理書籤與設定匯入/匯出頁面的邏輯
  */
 import { loadLocaleMessages, getMessage, applyTheme } from './modules/ui.js';
-
-const SETTINGS_KEYS = [
-    'enableGridView',
-    'gridColumns',
-    'readerMode',
-    'preloadCount',
-    'cacheSize',
-    'maxHistoryCount',
-    'fitToWindow',
-    'fullScreenImage',
-    'imageZoomScale',
-    'readerBrightness',
-    'hidePreviewBar',
-    'doublePageMode',
-    'doublePageCoverSingle',
-    'doublePageAutoSpread',
-    'enableWheelFlip',
-    'enableClickFlip',
-    'hideCompletedInGrid',
-    'reverseReadingDirection',
-    'themeMode',
-    'uiLanguage',
-    'keyPrev',
-    'keyNext',
-    'keyFit',
-    'keyFullScreen',
-    'keyZoomIn',
-    'keyZoomOut',
-    'keyZoomReset',
-    'keyReload',
-    'keyHide',
-    'keyExit',
-    'keyClear'
-];
-
-const SETTING_VALIDATORS = {
-    enableGridView: v => typeof v === 'boolean' ? v : undefined,
-    gridColumns: v => (Number.isInteger(v) && v >= 2 && v <= 10) ? v : undefined,
-    readerMode: v => ['horizontal', 'vertical', 'default'].includes(v) ? v : undefined,
-    preloadCount: v => (Number.isInteger(v) && v >= 0 && v <= 20) ? v : undefined,
-    cacheSize: v => (Number.isInteger(v) && v >= 10 && v <= 500) ? v : undefined,
-    maxHistoryCount: v => (Number.isInteger(v) && v >= 10 && v <= 2000) ? v : undefined,
-    fitToWindow: v => typeof v === 'boolean' ? v : undefined,
-    fullScreenImage: v => typeof v === 'boolean' ? v : undefined,
-    imageZoomScale: v => (Number.isFinite(v) && v >= 50 && v <= 300) ? Math.round(v) : undefined,
-    readerBrightness: v => (Number.isFinite(v) && v >= 60 && v <= 100) ? Math.round(v) : undefined,
-    hidePreviewBar: v => typeof v === 'boolean' ? v : undefined,
-    doublePageMode: v => typeof v === 'boolean' ? v : undefined,
-    doublePageCoverSingle: v => typeof v === 'boolean' ? v : undefined,
-    doublePageAutoSpread: v => typeof v === 'boolean' ? v : undefined,
-    enableWheelFlip: v => typeof v === 'boolean' ? v : undefined,
-    enableClickFlip: v => typeof v === 'boolean' ? v : undefined,
-    hideCompletedInGrid: v => typeof v === 'boolean' ? v : undefined,
-    reverseReadingDirection: v => typeof v === 'boolean' ? v : undefined,
-    themeMode: v => ['system', 'light', 'dark'].includes(v) ? v : undefined,
-    uiLanguage: v => ['auto', 'zh_TW', 'en', 'ja', 'ko', 'es', 'de', 'fr', 'pt_BR', 'ru'].includes(v) ? v : undefined,
-};
+import { SETTINGS_KEYS, sanitizeSettingValue } from '../shared/settings_schema.js';
+import { KNOWN_TAG_NAMESPACES } from '../shared/tag_utils.js';
 
 /**
  * 驗證並清理匯入的單一設定項目，防止異常型別或越界數值寫入儲存區
@@ -67,13 +12,7 @@ const SETTING_VALIDATORS = {
  * @returns {unknown} 驗證通過的值，無效時回傳 undefined
  */
 function sanitizeImportedSetting(key, rawValue) {
-    if (Object.prototype.hasOwnProperty.call(SETTING_VALIDATORS, key)) {
-        return SETTING_VALIDATORS[key](rawValue);
-    }
-    if (key.startsWith('key') && typeof rawValue === 'string' && rawValue.length >= 1 && rawValue.length <= 20) {
-        return rawValue;
-    }
-    return undefined;
+    return sanitizeSettingValue(key, rawValue);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -297,11 +236,6 @@ document.addEventListener('DOMContentLoaded', () => {
         let restoredPresetsCount = 0;
         let hasValidEntries = false;
 
-        const KNOWN_NAMESPACES = new Set([
-            'artist', 'group', 'parody', 'character', 'language',
-            'female', 'male', 'mixed', 'other', 'cosplay', 'reclass', 'temp'
-        ]);
-
         for (const key in parsedJson) {
             if (!Object.prototype.hasOwnProperty.call(parsedJson, key)) continue;
 
@@ -369,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!originalTag) {
                     const keyParts = key.replace(/^tag_/, '').split('_');
-                    if (keyParts.length > 1 && KNOWN_NAMESPACES.has(keyParts[0])) {
+                    if (keyParts.length > 1 && KNOWN_TAG_NAMESPACES.has(keyParts[0])) {
                         const namespace = keyParts.shift();
                         const tagName = keyParts.join(' ').trim();
                         originalTag = `${namespace}:${tagName}`;

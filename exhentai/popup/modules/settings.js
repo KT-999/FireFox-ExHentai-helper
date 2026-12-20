@@ -1,8 +1,8 @@
 // popup/modules/settings.js
 import { applyTheme, getMessage, loadLocaleMessages } from './ui.js';
+import { DEFAULT_POPUP_SETTINGS, VALID_UI_LANGUAGES, normalizeUiLanguage } from '../../shared/settings_schema.js';
 
 let statusTimeout;
-const VALID_UI_LANGUAGES = new Set(['auto', 'en', 'zh_TW', 'es', 'ja', 'ko', 'de', 'fr', 'pt_BR', 'ru']);
 
 const toggleReaderModeSettings = (mode) => {
     const isHorizontal = mode === 'horizontal';
@@ -96,8 +96,8 @@ const handleSettingChange = async (event) => {
             break;
     }
 
-    if (key === 'uiLanguage' && (!value || !VALID_UI_LANGUAGES.has(value))) {
-        value = 'auto';
+    if (key === 'uiLanguage') {
+        value = normalizeUiLanguage(value);
     }
 
     // 處理有連動關係的 UI
@@ -131,26 +131,7 @@ const handleSettingChange = async (event) => {
 };
 
 const loadSettings = async () => {
-    const result = await browser.storage.local.get({
-        enableGridView: false,
-        gridColumns: 5,
-        readerMode: 'horizontal',
-        preloadCount: 3,
-        cacheSize: 50,
-        maxHistoryCount: 200,
-        fitToWindow: true,
-        fullScreenImage: false,
-        hidePreviewBar: false,
-        doublePageMode: false,
-        doublePageCoverSingle: true,
-        doublePageAutoSpread: true,
-        enableWheelFlip: true,
-        enableClickFlip: false,
-        readerBrightness: 100,
-        reverseReadingDirection: false,
-        themeMode: 'system',
-        uiLanguage: 'auto'
-    });
+    const result = await browser.storage.local.get({ ...DEFAULT_POPUP_SETTINGS });
 
     if (!result.uiLanguage || !VALID_UI_LANGUAGES.has(result.uiLanguage)) {
         result.uiLanguage = 'auto';

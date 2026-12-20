@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "トップへ戻る"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 一括保存 (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "ギャラリー全体を .cbz / .zip 形式で一括ダウンロード (ComicInfo.xml 含む)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 CBZ"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 ギャラリー一括ダウンロード"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "クリックして出力形式を切り替え (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "ページをインデックス中 ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "画像をダウンロード中 ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "アーカイブを作成中..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ ダウンロード完了（{done}/{total} 枚）"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ {done}/{total} 枚を保存（失敗 {failed} 枚）"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ ダウンロードをキャンセルしました"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ 一括ダウンロードに失敗しました"
+  },
+  "cbzCancelBtn": {
+    "message": "キャンセル"
+  },
+  "cbzCloseBtn": {
+    "message": "閉じる"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 プレビュー"
+  },
+  "quickPeekBtnTitle": {
+    "message": "ギャラリーのサムネイル・タグ・情報をクイックプレビュー"
+  },
+  "quickPeekLoading": {
+    "message": "ギャラリープレビューを読み込み中..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ ギャラリープレビューを読み込めませんでした"
+  },
+  "quickPeekOpenGallery": {
+    "message": "ギャラリーを開く ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ 1ページ目から読む"
+  },
+  "quickPeekPagesCount": {
+    "message": "{count} ページ"
+  },
+  "quickPeekUploaderLabel": {
+    "message": "投稿者: "
+  },
+  "quickPeekTagsHeader": {
+    "message": "すべてのタグ"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "サムネイルプレビュー（クリックしてそのページから読む）"
+  },
+  "quickPeekNoTags": {
+    "message": "タグ情報なし"
+  },
+  "quickPeekCloseTitle": {
+    "message": "プレビューを閉じる (Esc)"
+  },
+  "preferOriginalDownload": {
+    "message": "未圧縮オリジナル画像を優先してダウンロード："
+  },
+  "readerBtnOriginalOn": {
+    "message": "原寸:ON"
+  },
+  "readerBtnOriginalOff": {
+    "message": "原寸:OFF"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "ダウンロード時に未圧縮オリジナル画像を優先するか切り替え"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 Torrent / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "Torrent (.torrent) と H@H アーカイバ補助パネルを開く"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 Torrent & H@H アーカイバ補助"
+  },
+  "archiveHelperLoading": {
+    "message": "Torrent とアーカイバ情報を読み込み中..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ Torrent またはアーカイバ情報を読み込めませんでした"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "トレントファイル (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "このギャラリーには利用可能なトレントがありません。"
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ .torrent を保存"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "元の Torrent ページを開く ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "H@H クライアント遠隔ダウンロード & アーカイバ (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "元のアーカイバを開く ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H オリジナル"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ H@H リクエストを送信しました: {detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ H@H リクエストの送信に失敗しました"
   }
 }

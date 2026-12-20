@@ -6,7 +6,10 @@
  * - 新增：在頁面底部增加載入狀態指示器。
  * - 重構：將單一項目從列表轉換為網格的邏輯提取到獨立函式中，以供重複使用。
  */
-import { fetchAndParsePage, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
+import { fetchAndParsePage, getI18nMessages, sanitizeSafeGalleryUrl, extractGalleryIdFromUrl } from './utils.js';
+import { formatTranslatedTagDisplayValue } from '../shared/tag_utils.js';
+import { openQuickPeekDrawer, closeQuickPeekDrawer } from './quick_peek.js';
+import { openTorrentArchiverHelperModal, closeArchiveHelperModal } from './torrent_archiver_helper.js';
 
 let i18n = {};
 import { isUploaderBlocked, isTagBlocked } from './uploader_blocker.js';
@@ -137,6 +140,66 @@ function buildGridViewCSS(columns) {
             border-color: #ffd700;
             background: rgba(60, 48, 12, 0.9);
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        }
+        .exh-grid-peek-btn {
+            position: absolute;
+            top: 8px;
+            left: 42px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid rgba(96, 165, 250, 0.45);
+            background: rgba(20, 24, 34, 0.78);
+            color: #bfdbfe;
+            font-size: 13px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 3;
+            opacity: 0.35;
+            transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
+            padding: 0;
+        }
+        .exh-grid-item:hover .exh-grid-peek-btn {
+            opacity: 0.95;
+        }
+        .exh-grid-peek-btn:hover {
+            transform: scale(1.12);
+            background: #2563eb;
+            color: #fff;
+            border-color: #60a5fa;
+        }
+        .exh-grid-archive-btn {
+            position: absolute;
+            top: 8px;
+            left: 76px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid rgba(192, 132, 252, 0.45);
+            background: rgba(24, 20, 36, 0.78);
+            color: #e9d5ff;
+            font-size: 13px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 3;
+            opacity: 0.35;
+            transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
+            padding: 0;
+        }
+        .exh-grid-item:hover .exh-grid-archive-btn {
+            opacity: 0.95;
+        }
+        .exh-grid-archive-btn:hover {
+            transform: scale(1.12);
+            background: #7e22ce;
+            color: #fff;
+            border-color: #c084fc;
         }
         .exh-grid-info {
             padding: 10px;
@@ -383,6 +446,10 @@ function createGridItemFromRow(row) {
         const gridItem = document.createElement('a');
         gridItem.className = 'exh-grid-item';
         gridItem.href = safeHref;
+        const itemGalleryId = extractGalleryIdFromUrl(safeHref);
+        if (itemGalleryId) {
+            gridItem.dataset.galleryId = itemGalleryId;
+        }
         if (uploaderName) {
             gridItem.dataset.uploader = uploaderName;
         }
@@ -408,8 +475,7 @@ function createGridItemFromRow(row) {
         thumbnailLink.appendChild(img);
 
         // 若該畫廊有閱讀進度紀錄，於縮圖右上角顯示進度徽章
-        const gidMatch = linkA.href.match(/\/g\/(\d+)\//);
-        const galleryId = gidMatch ? gidMatch[1] : null;
+        const galleryId = extractGalleryIdFromUrl(linkA.href);
         if (galleryId && readingProgressMap.has(galleryId)) {
             const prog = readingProgressMap.get(galleryId);
             const lastRead = prog?.lastReadPage ?? prog?.currentPage;
@@ -480,6 +546,32 @@ function createGridItemFromRow(row) {
             }
         });
         thumbnailLink.appendChild(favBtn);
+
+        // 於縮圖左上角星號旁加入快速預覽抽屜按鈕 (Quick Peek)
+        const peekBtn = document.createElement('button');
+        peekBtn.type = 'button';
+        peekBtn.className = 'exh-grid-peek-btn';
+        peekBtn.textContent = '🔍';
+        peekBtn.title = i18n.quickPeekBtnTitle || '快速預覽畫廊縮圖、標籤與資訊';
+        peekBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openQuickPeekDrawer(cleanGalleryHref);
+        });
+        thumbnailLink.appendChild(peekBtn);
+
+        // 於縮圖左上角加入種子 (.torrent) / H@H 歸檔輔助按鈕
+        const archiveHelperBtn = document.createElement('button');
+        archiveHelperBtn.type = 'button';
+        archiveHelperBtn.className = 'exh-grid-archive-btn';
+        archiveHelperBtn.textContent = '🧲';
+        archiveHelperBtn.title = i18n.archiveHelperBtnTitle || '開啟種子 (.torrent) 與 H@H 歸檔下載輔助面板';
+        archiveHelperBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openTorrentArchiverHelperModal(cleanGalleryHref);
+        });
+        thumbnailLink.appendChild(archiveHelperBtn);
 
         gridItem.appendChild(thumbnailLink);
 
@@ -562,14 +654,7 @@ function createGridItemFromRow(row) {
                 const originalTag = clonedTag.getAttribute('title');
 
                 if (originalTag && translationMap.has(originalTag)) {
-                    const displayTag = translationMap.get(originalTag);
-                    const origColonIdx = originalTag.indexOf(':');
-                    const origPrefix = origColonIdx > -1 ? originalTag.slice(0, origColonIdx).trim().toLowerCase() : '';
-                    const dispColonIdx = displayTag.indexOf(':');
-                    const dispPrefix = dispColonIdx > -1 ? displayTag.slice(0, dispColonIdx).trim().toLowerCase() : '';
-                    const displayValue = (origPrefix && dispPrefix === origPrefix)
-                        ? displayTag.substring(dispColonIdx + 1).trim()
-                        : displayTag.trim();
+                    const displayValue = formatTranslatedTagDisplayValue(originalTag, translationMap.get(originalTag));
                     if (displayValue) {
                         clonedTag.textContent = displayValue;
                     }
@@ -815,7 +900,7 @@ async function transformToGridView(expectedGen) {
 
     const savedGalleries = savedGalleriesRes?.galleries || [];
     for (const g of savedGalleries) {
-        const gid = g.galleryId ? String(g.galleryId) : (g.url?.match(/\/g\/(\d+)\//)?.[1] || null);
+        const gid = g.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g.url);
         if (gid) savedGalleryIdsSet.add(gid);
     }
 
@@ -901,6 +986,8 @@ export function disableGridView() {
     }
     nextPageUrl = null;
     isLoadingNextPage = false;
+    closeQuickPeekDrawer();
+    closeArchiveHelperModal();
 
     if (toolbar) toolbar.remove();
     if (gridContainer) gridContainer.remove();
@@ -983,10 +1070,29 @@ browser.runtime.onMessage.addListener((message) => {
 });
 
 browser.storage.onChanged.addListener((changes, area) => {
-    if (!isGridViewActive) return;
-    if (area === 'local' && (changes.blockedUploaders || changes.blockedTags)) {
+    if (!isGridViewActive || area !== 'local') return;
+    if (changes.blockedUploaders || changes.blockedTags) {
         const uploaders = changes.blockedUploaders ? (changes.blockedUploaders.newValue || []) : undefined;
         const blockedTags = changes.blockedTags ? (changes.blockedTags.newValue || []) : undefined;
         syncGridBlockedState(uploaders, blockedTags);
+    }
+    if (changes.savedGalleries) {
+        savedGalleryIdsSet.clear();
+        const updatedList = Array.isArray(changes.savedGalleries.newValue) ? changes.savedGalleries.newValue : [];
+        for (const g of updatedList) {
+            const gid = g?.galleryId ? String(g.galleryId) : extractGalleryIdFromUrl(g?.url);
+            if (gid) savedGalleryIdsSet.add(gid);
+        }
+        document.querySelectorAll('.exh-grid-view .exh-grid-item[data-gallery-id]').forEach(item => {
+            const gid = item.dataset.galleryId;
+            const favBtn = item.querySelector('.exh-grid-fav-btn');
+            if (!favBtn || !gid) return;
+            const isFav = savedGalleryIdsSet.has(String(gid));
+            favBtn.classList.toggle('is-favorited', isFav);
+            favBtn.textContent = isFav ? '★' : '☆';
+            favBtn.title = isFav
+                ? (i18n.favGalleryAdded || '★ 已收藏')
+                : (i18n.favGalleryAdd || '⭐ 收藏畫廊');
+        });
     }
 });

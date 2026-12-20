@@ -2,20 +2,7 @@
  * 處理選項頁面的邏輯 (v1.2.6)
  */
 import { loadLocaleMessages, getMessage, applyTheme } from '../popup/modules/ui.js';
-
-const defaultKeys = {
-    keyPrev: 'a',
-    keyNext: 'd',
-    keyFit: 's',
-    keyFullScreen: 'f',
-    keyZoomIn: '=',
-    keyZoomOut: '-',
-    keyZoomReset: '0',
-    keyReload: 'r',
-    keyHide: 'q',
-    keyExit: 'e',
-    keyClear: 'w',
-};
+import { DEFAULT_HOTKEYS as defaultKeys } from '../shared/settings_schema.js';
 
 const KEY_BUTTON_BINDINGS = [
     { btnId: 'key-btn-prev', settingKey: 'keyPrev' },

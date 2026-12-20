@@ -1,5 +1,22 @@
 # ExHentai 小幫手 - 更新履歷
 
+## [2.0.0] - 2026-12-20
+### 新增 (Added)
+- **整本畫廊 `.cbz` / `.zip` 串流打包下載 (`gallery_downloader.js`)**：
+  - 於畫廊詳情頁與水平／垂直閱讀器工具列新增一鍵打包下載按鈕，支援自動索引全部分頁、可控併發抓圖（預設 3 併發），遇破圖或失效節點自動透過 `?nl=` 與 `/api.php` 換線重試。
+  - 內建無第三方依賴的純前端串流 ZIP / CBZ 封裝器（無損 `STORE` 模式、UTF-8 檔名與即時 CRC-32 校驗），自動產生符合 ComicRack / Komga / Kavita 標準的 `ComicInfo.xml` 中繼資料檔，並提供即時懸浮進度條、`.cbz` / `.zip` 格式切換與隨時取消機制。
+- **網格／列表快速預覽抽屜 Quick Peek (`quick_peek.js`)**：
+  - 於原生列表（`.itg` 四種顯示模式）與網格視圖卡片左上角新增 `🔍` 快速預覽按鈕，單次請求抓取畫廊首頁（含工作階段快取）即可於側邊抽屜預覽前 20 張縮圖（相容一般 `<img>`、`.gdtm` 與 Flexbox `.gt100`／`.gt200` CSS Sprite）、上傳者、頁數與完整分類標籤。
+  - 支援於抽屜內直接快速收藏／取消收藏畫廊、封鎖／解除封鎖上傳者、快速收藏／封鎖個別標籤，以及點擊任一縮圖直達該頁閱讀。
+- **未壓縮原圖優先下載切換與種子／H@H 歸檔輔助 (`preferOriginalDownload` & `torrent_archiver_helper.js`)**：
+  - 新增「優先下載未壓縮原圖 (`preferOriginalDownload`)」設定與水平／垂直閱讀器控制列原圖切換按鈕，自動解析閱讀頁 `Download original` (`fullimg`) 連結供單頁下載與整本 `.cbz` / `.zip` 打包下載優先採用。
+  - 於畫廊詳情頁、網格視圖卡片與快速預覽抽屜新增 `🧲 種子 / H@H` 輔助面板，自動解析 `gallerytorrents.php` 列出可用 `.torrent` 檔案資訊與直連下載，並整合 `archiver.php` 一鍵送出 Hentai@Home (H@H) 客戶端各解析度遠端下載請求。
+- **完整 9 國多語系補齊**：為上述所有 v2.0.0 新功能完整補齊 9 國語系（`zh_TW`, `en`, `ja`, `ko`, `de`, `es`, `fr`, `pt_BR`, `ru`）。
+
+### 重構與架構優化 (Refactored)
+- **抽離閱讀器共用引擎 (`modules/reader_shared.js`)**：收斂 `reader_horizontal.js` 與 `reader_vertical.js` 重複的圖片縮放／全畫面／夜間亮度計算與持久化、快捷鍵比對、頁碼快速跳轉輸入框、三層圖片快取解析、頁碼 URL 解析、返回目錄按鈕與 `document.body` 顯隱狀態快照還原邏輯。
+- **建立單一真相共用核心 (`exhentai/shared/`)**：建立 Firefox 專用共用核心模組（`settings_schema.js`、`url_validator.js`、`tag_utils.js`），統一收斂分散於 `background.js`、`content_script.js`、`popup/`、`options/` 與 `modules/` 的設定預設值與驗證範圍、語系白名單與回退候選、URL／縮圖／種子安全驗證及標籤命名空間前綴解析。
+
 ## [1.9.2] - 2026-12-19
 ### 新增 (Added)
 - **正式版／開發版版本別識別徽章**：於 Popup 頂部版號處自動依擴充功能 ID 顯示 `v1.9.2 Release`（`ExHentai-helper@kenny`）或 `v1.9.2 DEV`（`ExHentai-helper@kenny.dev`）彩色識別徽章與完整 ID 提示，同步標示於啟動日誌與備份檔 `_meta.edition`，且 `publish_amo.py` 支援 `--dev` 一鍵打包／上架開發測試版。

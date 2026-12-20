@@ -2,6 +2,19 @@
  * ExHentai 小幫手 - 背景腳本 (v1.2.6)
  */
 
+import {
+    DEFAULT_BACKGROUND_SETTINGS,
+    normalizeUiLanguage,
+    buildLocaleCandidates,
+} from './shared/settings_schema.js';
+import {
+    FORBIDDEN_OBJECT_KEYS,
+    isTrustedExhHost,
+    sanitizeGalleryUrl,
+    sanitizeThumbnailUrl,
+    extractGalleryIdFromUrl,
+} from './shared/url_validator.js';
+
 const EXTENSION_ADDON_ID = browser.runtime.id || browser.runtime.getManifest().browser_specific_settings?.gecko?.id || '';
 const EXTENSION_EDITION_LABEL = /\.dev$/i.test(EXTENSION_ADDON_ID) ? 'DEV' : 'Release';
 console.log(`ExHentai 小幫手背景腳本 v${browser.runtime.getManifest().version} [${EXTENSION_EDITION_LABEL}] (${EXTENSION_ADDON_ID}) 已啟動。`);
@@ -23,10 +36,6 @@ const SAVED_GALLERIES_KEY = 'savedGalleries';
 const MAX_SAVED_GALLERIES = 1000;
 const SEARCH_PRESETS_KEY = 'searchPresets';
 const MAX_SEARCH_PRESETS = 100;
-const VALID_UI_LANGUAGES = new Set([
-    'auto', 'zh_TW', 'en', 'ja', 'ko', 'es', 'de', 'fr', 'pt_BR', 'ru'
-]);
-const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 let storageWriteQueue = Promise.resolve();
 
@@ -54,81 +63,8 @@ function isPrivilegedExtensionSender(sender) {
     return Boolean(ownBaseUrl && rawUrl.startsWith(ownBaseUrl));
 }
 
-/**
- * 檢查網址主機名稱是否屬於受信任的 ExHentai / E-Hentai 或本機測試環境網域
- * @param {string} hostname - 網址主機名稱
- * @param {boolean} allowCdn - 是否額外允許圖片 CDN 網域
- * @returns {boolean}
- */
-function isTrustedExhHost(hostname, allowCdn = false) {
-    const host = String(hostname || '').toLowerCase();
-    if (host === 'exhentai.org' || host.endsWith('.exhentai.org') ||
-        host === 'e-hentai.org' || host.endsWith('.e-hentai.org') ||
-        host === '127.0.0.1' || host === 'localhost') {
-        return true;
-    }
-    if (allowCdn && (host === 'ehgt.org' || host.endsWith('.ehgt.org') || host.endsWith('.hath.network'))) {
-        return true;
-    }
-    return false;
-}
-
-/**
- * 驗證並清理畫廊或閱讀頁網址，防止 javascript: 等惡意協定或外部釣魚連結注入
- * @param {unknown} rawUrl - 原始網址
- * @returns {string} 合法網址，否則回傳空字串
- */
-function sanitizeGalleryUrl(rawUrl) {
-    if (typeof rawUrl !== 'string') return '';
-    const trimmed = rawUrl.trim();
-    if (!trimmed) return '';
-    try {
-        const parsed = new URL(trimmed);
-        if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !isTrustedExhHost(parsed.hostname, false)) {
-            return '';
-        }
-        return parsed.href;
-    } catch {
-        return '';
-    }
-}
-
-/**
- * 驗證並清理縮圖網址，僅允許受信任網域之 http/https 網址或安全點陣圖 Data URI
- * @param {unknown} rawUrl - 原始縮圖網址
- * @returns {string} 合法縮圖網址，否則回傳空字串
- */
-function sanitizeThumbnailUrl(rawUrl) {
-    if (typeof rawUrl !== 'string') return '';
-    const trimmed = rawUrl.trim();
-    if (!trimmed) return '';
-    if (/^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
-        return trimmed;
-    }
-    try {
-        const parsed = new URL(trimmed);
-        if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || !isTrustedExhHost(parsed.hostname, true)) {
-            return '';
-        }
-        return parsed.href;
-    } catch {
-        return '';
-    }
-}
-
-/**
- * 驗證並正規化介面語言設定值，防止空白或損毀值導致語系載入失敗
- * @param {string} lang - 語言設定值
- * @returns {string}
- */
-function normalizeUiLanguage(lang) {
-    return (typeof lang === 'string' && VALID_UI_LANGUAGES.has(lang)) ? lang : 'auto';
-}
-
 const settingsCache = {
-    cacheSize: 50,
-    maxHistoryCount: 200,
-    uiLanguage: 'auto',
+    ...DEFAULT_BACKGROUND_SETTINGS,
 };
 let settingsCacheModifiedMask = new Set();
 
@@ -201,25 +137,6 @@ let messageCache = null;
 let fallbackMessageCache = null;
 let localeLoadGeneration = 0;
 let activeLocalePromise = null;
-
-/**
- * 將瀏覽器語系代碼對應至專案實際支援的 _locales 資料夾名稱（支援 zh_* -> zh_TW 與 pt_* -> pt_BR）
- * @param {string} rawLang - 原始語系代碼
- * @returns {string[]} 依優先序嘗試的語系資料夾陣列
- */
-function buildLocaleCandidates(rawLang) {
-    const locale = String(rawLang || 'en').replace('-', '_');
-    const base = locale.split('_')[0].toLowerCase();
-    const candidates = [locale];
-    if (base === 'zh' && locale !== 'zh_TW') {
-        candidates.push('zh_TW');
-    } else if (base === 'pt' && locale !== 'pt_BR') {
-        candidates.push('pt_BR');
-    } else if (base && base !== locale) {
-        candidates.push(base);
-    }
-    return candidates;
-}
 
 /**
  * 確保目前設定語系與預設英文備援語系已載入（具備請求去重與世代防競態保護）
@@ -650,17 +567,6 @@ function cleanupGalleryCache() {
 }
 
 setInterval(cleanupGalleryCache, 5 * 60 * 1000);
-
-/**
- * 從畫廊網址中提取圖庫 ID (gid)
- * @param {string} url - 畫廊網址
- * @returns {string|null}
- */
-function extractGalleryIdFromUrl(url) {
-    if (!url) return null;
-    const match = String(url).match(/\/g\/(\d+)\//);
-    return match ? match[1] : null;
-}
 
 // --- 歷史紀錄與閱讀進度處理函式 ---
 async function addToHistory(item) {
@@ -1630,6 +1536,35 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
             const targetStoreId = message.storeId || sender?.tab?.cookieStoreId;
             const authStatus = await syncEhAuthCookiesToExh(targetStoreId);
             return { success: true, ...authStatus };
+        }
+        case 'fetch_binary_image': {
+            const rawTargetUrl = typeof message.url === 'string' ? message.url.trim() : '';
+            if (!rawTargetUrl) {
+                return { success: false, error: 'Missing image url' };
+            }
+            let parsedTarget;
+            try {
+                parsedTarget = new URL(rawTargetUrl);
+            } catch {
+                return { success: false, error: 'Invalid image url' };
+            }
+            if (
+                (parsedTarget.protocol !== 'https:' && parsedTarget.protocol !== 'http:') ||
+                !isTrustedExhHost(parsedTarget.hostname, true)
+            ) {
+                return { success: false, error: 'Untrusted image host' };
+            }
+            const resp = await fetch(parsedTarget.href, { credentials: 'include', cache: 'no-cache' });
+            if (!resp.ok) {
+                return { success: false, error: `HTTP ${resp.status}` };
+            }
+            const buffer = await resp.arrayBuffer();
+            const contentType = resp.headers.get('content-type') || '';
+            return {
+                success: true,
+                buffer,
+                contentType,
+            };
         }
         default:
             return { success: false, error: `Unknown message type: ${type}` };

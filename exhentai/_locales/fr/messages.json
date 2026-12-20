@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "Haut de page"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 Télécharger (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "Télécharger toute la galerie en .cbz / .zip (avec ComicInfo.xml)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 CBZ"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 Téléchargement de l'archive"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "Cliquer pour changer le format (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "Indexation des pages ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "Téléchargement des images ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "Création de l'archive..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ Téléchargement terminé ({done}/{total} images)"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ {done}/{total} images archivées ({failed} échecs)"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ Téléchargement annulé"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ Échec du téléchargement de l'archive"
+  },
+  "cbzCancelBtn": {
+    "message": "Annuler"
+  },
+  "cbzCloseBtn": {
+    "message": "Fermer"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 Aperçu"
+  },
+  "quickPeekBtnTitle": {
+    "message": "Aperçu rapide des miniatures, tags et infos"
+  },
+  "quickPeekLoading": {
+    "message": "Chargement de l'aperçu..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ Impossible de charger l'aperçu"
+  },
+  "quickPeekOpenGallery": {
+    "message": "Ouvrir la galerie ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ Lire dès la page 1"
+  },
+  "quickPeekPagesCount": {
+    "message": "{count} pages"
+  },
+  "quickPeekUploaderLabel": {
+    "message": "Par : "
+  },
+  "quickPeekTagsHeader": {
+    "message": "Tous les tags"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "Miniatures (cliquer pour lire à partir de la page)"
+  },
+  "quickPeekNoTags": {
+    "message": "Aucun tag"
+  },
+  "quickPeekCloseTitle": {
+    "message": "Fermer l'aperçu (Échap)"
+  },
+  "preferOriginalDownload": {
+    "message": "Préférer le téléchargement de l'image originale non compressée :"
+  },
+  "readerBtnOriginalOn": {
+    "message": "Orig : Oui"
+  },
+  "readerBtnOriginalOff": {
+    "message": "Orig : Non"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "Basculer la préférence des images originales non compressées lors du téléchargement"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 Torrent / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "Ouvrir l'assistant Torrent (.torrent) & H@H Archiver"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 Assistant Torrent & H@H Archiver"
+  },
+  "archiveHelperLoading": {
+    "message": "Chargement des infos torrent et archive..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ Impossible de charger les infos torrent ou archive"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "Fichiers Torrent (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "Aucun torrent disponible pour cette galerie."
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ Télécharger .torrent"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "Ouvrir la page Torrent ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "Téléchargement distant H@H & Archiver (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "Ouvrir Archiver ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H Original"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ Requête H@H envoyée : {detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ Échec de l'envoi de la requête H@H"
   }
 }

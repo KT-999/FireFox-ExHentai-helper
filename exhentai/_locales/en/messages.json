@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "Back to Top"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 Download (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "Download entire gallery as .cbz / .zip (with ComicInfo.xml)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 CBZ"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 Gallery Archive Download"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "Click to switch archive format (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "Indexing pages ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "Downloading images ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "Packaging archive..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ Download complete ({done}/{total} images)"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ Packaged {done}/{total} images ({failed} failed)"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ Download cancelled"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ Archive download failed"
+  },
+  "cbzCancelBtn": {
+    "message": "Cancel"
+  },
+  "cbzCloseBtn": {
+    "message": "Close"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 Peek"
+  },
+  "quickPeekBtnTitle": {
+    "message": "Quick peek gallery thumbnails, tags & info"
+  },
+  "quickPeekLoading": {
+    "message": "Loading gallery preview..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ Failed to load gallery preview"
+  },
+  "quickPeekOpenGallery": {
+    "message": "Open Gallery ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ Read from Page 1"
+  },
+  "quickPeekPagesCount": {
+    "message": "{count} pages"
+  },
+  "quickPeekUploaderLabel": {
+    "message": "Uploader: "
+  },
+  "quickPeekTagsHeader": {
+    "message": "Full Tags"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "Thumbnails (click to read from page)"
+  },
+  "quickPeekNoTags": {
+    "message": "No tags"
+  },
+  "quickPeekCloseTitle": {
+    "message": "Close preview (Esc)"
+  },
+  "preferOriginalDownload": {
+    "message": "Prefer uncompressed original image download:"
+  },
+  "readerBtnOriginalOn": {
+    "message": "Orig: On"
+  },
+  "readerBtnOriginalOff": {
+    "message": "Orig: Off"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "Toggle preferring uncompressed original images for downloads"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 Torrent / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "Open Torrent (.torrent) & H@H Archiver helper"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 Torrent & H@H Archiver Helper"
+  },
+  "archiveHelperLoading": {
+    "message": "Loading torrent & archiver info..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ Failed to load torrent or archiver info"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "Torrent Files (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "No torrents available for this gallery."
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ Download .torrent"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "Open Torrent Page ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "H@H Remote Download & Archiver (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "Open Archiver Page ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H Original"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ H@H request sent: {detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ Failed to send H@H request"
   }
 }

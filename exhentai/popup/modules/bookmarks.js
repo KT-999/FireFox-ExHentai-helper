@@ -1,5 +1,12 @@
 // popup/modules/bookmarks.js
 import { getMessage, clearElement, showConfirmationModal } from './ui.js';
+import {
+    BOOKMARK_CATEGORY_ORDER,
+    extractTagValue,
+    formatTranslatedTagDisplayValue,
+    getTagColorType,
+    splitTagNamespace,
+} from '../../shared/tag_utils.js';
 
 const tagListContainer = document.getElementById('tag-list');
 const tagFilterSelect = document.getElementById('tag-filter-select');
@@ -16,10 +23,10 @@ export const renderSavedTags = async () => {
     const { tags = [] } = (await browser.runtime.sendMessage({ type: 'get_saved_tags' }).catch(() => ({ tags: [] }))) || {};
     if (currentGen !== savedTagsRenderGen) return;
 
-    const categoryOrder = ['language', 'parody', 'group', 'artist'];
+    const categoryOrder = BOOKMARK_CATEGORY_ORDER;
     tags.sort((a, b) => {
-        const typeA = a.original.split(':')[0];
-        const typeB = b.original.split(':')[0];
+        const typeA = splitTagNamespace(a.original).namespace || a.original;
+        const typeB = splitTagNamespace(b.original).namespace || b.original;
         const indexA = categoryOrder.indexOf(typeA);
         const indexB = categoryOrder.indexOf(typeB);
         const orderA = indexA === -1 ? categoryOrder.length : indexA;
@@ -27,11 +34,6 @@ export const renderSavedTags = async () => {
         if (orderA !== orderB) return orderA - orderB;
         return a.original.localeCompare(b.original);
     });
-
-    const getTagValue = (tagString) => {
-        const colonIndex = tagString.indexOf(':');
-        return colonIndex > -1 ? tagString.substring(colonIndex + 1).trim() : tagString;
-    };
 
     let categoryFilter = tagFilterSelect.value || 'all';
     const searchTerm = tagSearchInput.value.toLowerCase().trim();
@@ -78,8 +80,8 @@ export const renderSavedTags = async () => {
     const finalFilteredTags = searchTerm === ''
         ? categoryFilteredTags
         : categoryFilteredTags.filter(t => {
-            const originalValue = getTagValue(t.original).toLowerCase();
-            const displayValue = getTagValue(t.display).toLowerCase();
+            const originalValue = extractTagValue(t.original).toLowerCase();
+            const displayValue = extractTagValue(t.display).toLowerCase();
             return originalValue.includes(searchTerm) || displayValue.includes(searchTerm);
         });
 
@@ -95,9 +97,7 @@ export const renderSavedTags = async () => {
     const fragment = document.createDocumentFragment();
     for (const tag of finalFilteredTags) {
         const tagItem = document.createElement('div');
-        const type = tag.original.split(':')[0];
-        const validTypes = ['artist', 'group', 'parody', 'character', 'language', 'female', 'male', 'mixed', 'cosplay', 'reclass'];
-        const colorType = validTypes.includes(type) ? type : 'other';
+        const colorType = getTagColorType(tag.original);
         tagItem.className = `tag-item tag-item--${colorType}`;
         const namesWrapper = document.createElement('div');
         namesWrapper.className = 'tag-item-names';
@@ -113,13 +113,7 @@ export const renderSavedTags = async () => {
         if (tag.original !== tag.display) {
             const displayText = document.createElement('span');
             displayText.className = 'tag-display-text';
-            const origColonIdx = tag.original.indexOf(':');
-            const origPrefix = origColonIdx > -1 ? tag.original.slice(0, origColonIdx).trim().toLowerCase() : '';
-            const dispColonIdx = tag.display.indexOf(':');
-            const dispPrefix = dispColonIdx > -1 ? tag.display.slice(0, dispColonIdx).trim().toLowerCase() : '';
-            const displayLabel = (origPrefix && dispPrefix === origPrefix)
-                ? tag.display.slice(dispColonIdx + 1).trim()
-                : tag.display.trim();
+            const displayLabel = formatTranslatedTagDisplayValue(tag.original, tag.display);
             displayText.textContent = `(${displayLabel})`;
             displayWrapper.appendChild(displayText);
         }
@@ -210,9 +204,7 @@ export const renderBlockedTags = async () => {
     const fragment = document.createDocumentFragment();
     for (const tag of blockedTags) {
         const item = document.createElement('div');
-        const type = tag.split(':')[0];
-        const validTypes = ['artist', 'group', 'parody', 'character', 'language', 'female', 'male', 'mixed', 'cosplay', 'reclass'];
-        const colorType = validTypes.includes(type) ? type : 'other';
+        const colorType = getTagColorType(tag);
         item.className = `tag-item tag-item--${colorType}`;
 
         const namesWrapper = document.createElement('div');
@@ -235,16 +227,6 @@ export const renderBlockedTags = async () => {
         fragment.appendChild(item);
     }
     blockedTagsListContainer.appendChild(fragment);
-};
-
-/**
- * 擷取標籤字串中冒號後的純名稱（若無分類前綴則回傳修剪後的原字串）
- * @param {string} tagStr - 原始或顯示標籤字串
- * @returns {string}
- */
-const extractTagValue = (tagStr) => {
-    const colonIdx = tagStr.indexOf(':');
-    return colonIdx > -1 ? tagStr.slice(colonIdx + 1).trim() : tagStr.trim();
 };
 
 const handleEditTag = (editBtn) => {

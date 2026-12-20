@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "맨 위로"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 일괄 다운로드 (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "갤러리 전체를 .cbz / .zip으로 다운로드 (ComicInfo.xml 포함)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 CBZ"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 갤러리 일괄 다운로드"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "클릭하여 압축 형식 전환 (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "페이지 색인 중 ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "이미지 다운로드 중 ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "압축 파일 생성 중..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ 다운로드 완료 ({done}/{total}장)"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ {done}/{total}장 저장됨 (실패 {failed}장)"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ 다운로드 취소됨"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ 일괄 다운로드 실패"
+  },
+  "cbzCancelBtn": {
+    "message": "취소"
+  },
+  "cbzCloseBtn": {
+    "message": "닫기"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 미리보기"
+  },
+  "quickPeekBtnTitle": {
+    "message": "갤러리 썸네일, 태그 및 정보 빠른 미리보기"
+  },
+  "quickPeekLoading": {
+    "message": "갤러리 미리보기 불러오는 중..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ 갤러리 미리보기를 불러오지 못했습니다"
+  },
+  "quickPeekOpenGallery": {
+    "message": "갤러리 열기 ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ 1페이지부터 읽기"
+  },
+  "quickPeekPagesCount": {
+    "message": "{count}페이지"
+  },
+  "quickPeekUploaderLabel": {
+    "message": "업로더: "
+  },
+  "quickPeekTagsHeader": {
+    "message": "전체 태그"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "썸네일 미리보기 (클릭 시 해당 페이지로 이동)"
+  },
+  "quickPeekNoTags": {
+    "message": "태그 없음"
+  },
+  "quickPeekCloseTitle": {
+    "message": "미리보기 닫기 (Esc)"
+  },
+  "preferOriginalDownload": {
+    "message": "무압축 원본 이미지 우선 다운로드:"
+  },
+  "readerBtnOriginalOn": {
+    "message": "원본:켜짐"
+  },
+  "readerBtnOriginalOff": {
+    "message": "원본:꺼짐"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "단일 페이지 및 일괄 다운로드 시 무압축 원본 이미지 우선 사용 전환"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 토렌트 / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "토렌트 (.torrent) 및 H@H 아카이버 보조 패널 열기"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 토렌트 & H@H 아카이버 도우미"
+  },
+  "archiveHelperLoading": {
+    "message": "토렌트 및 아카이버 정보 불러오는 중..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ 토렌트 또는 아카이버 정보를 불러오지 못했습니다"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "토렌트 파일 (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "이 갤러리에는 사용 가능한 토렌트가 없습니다."
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ .torrent 다운로드"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "원본 토렌트 페이지 열기 ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "H@H 원격 다운로드 및 아카이버 (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "원본 아카이버 열기 ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H 원본"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ H@H 요청 전송됨: {detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ H@H 요청 전송 실패"
   }
 }

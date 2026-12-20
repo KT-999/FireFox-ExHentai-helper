@@ -5,7 +5,29 @@
  * - 新增：右下角懸浮狀態列（顯示目前頁碼、切換適應視窗、返回目錄按鈕）。
  * - 新增：捲動時即時更新網址列與記錄閱讀進度。
  */
-import { fetchAndParsePage, reloadImageFromAPI, getI18nMessages, sanitizeSafeGalleryUrl } from './utils.js';
+import { reloadImageFromAPI, getI18nMessages } from './utils.js';
+import { startGalleryArchiveDownload } from './gallery_downloader.js';
+import {
+    ZOOM_STEP_PERCENT,
+    parsePageNumberIntFromUrl,
+    resolveCachedPageImageUrl,
+    togglePreferOriginalDownloadSetting,
+    getNormalizedZoomPercent,
+    getNormalizedBrightness,
+    applyComputedImageDimensions,
+    toggleFitToWindowSetting,
+    toggleFullScreenImageSetting,
+    adjustImageZoomSetting,
+    resetImageZoomSetting,
+    cycleReaderBrightnessSetting,
+    isEditableEventTarget,
+    matchesReaderHotkey,
+    openReaderJumpPageInput,
+    getSafeBackToGalleryUrl,
+    createBackToGalleryLink,
+    hidePageBodyChildren,
+    restorePageBodyChildren,
+} from './reader_shared.js';
 
 let i18n = {};
 
@@ -13,30 +35,14 @@ let verticalObserver = null;
 let progressObserver = null;
 let ensurePagesAreIndexed;
 let hasInitializedVerticalReader = false;
-let hiddenElements = [];
-let originalBodyOverflow = '';
+let savedBodySnapshot = null;
 
 const MAX_CONCURRENT_LOADS = 3;
 let activeLoadCount = 0;
 const pendingLoadQueue = [];
 let currentVisibleIndex = 0;
 let verticalGenerationId = 0;
-const MIN_ZOOM_PERCENT = 50;
-const MAX_ZOOM_PERCENT = 300;
-const ZOOM_STEP_PERCENT = 10;
-const BRIGHTNESS_LEVELS = [100, 85, 70, 60];
 let hasBoundVerticalStorageListener = false;
-
-/**
- * 從閱讀頁網址解析 1-based 頁碼
- * @param {string} url - 閱讀頁網址
- * @returns {number|null}
- */
-function parsePageNumFromUrl(url) {
-    if (!url) return null;
-    const match = String(url).match(/-(\d+)(?:[/?#]|$)/);
-    return match ? parseInt(match[1], 10) : null;
-}
 
 /**
  * 將圖片載入任務排入併發佇列，並優先處理距離當前可視頁碼最近的項目
@@ -106,60 +112,14 @@ function updateVerticalActivePage(index, pageUrl) {
 }
 
 /**
- * 取得目前經正規化後的垂直模式圖片縮放比例 (50 ~ 300)
- * @returns {number}
- */
-function getVerticalZoomPercent() {
-    const raw = Number(window.scriptSettings.imageZoomScale);
-    if (!Number.isFinite(raw)) return 100;
-    return Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(raw)));
-}
-
-/**
- * 判斷按下的按鍵是否符合目標快捷鍵（針對 '=' / '+' 與 '-' / '_' 提供鍵盤相容支援）
- * @param {string} pressedKey - 使用者按下的按鍵（小寫）
- * @param {string} configuredKey - 設定的快捷鍵（小寫）
- * @returns {boolean}
- */
-function matchesVerticalHotkey(pressedKey, configuredKey) {
-    if (!pressedKey || !configuredKey) return false;
-    const target = String(configuredKey).toLowerCase();
-    if (pressedKey === target) return true;
-    if (target === '=' && pressedKey === '+') return true;
-    if (target === '+' && pressedKey === '=') return true;
-    if (target === '-' && pressedKey === '_') return true;
-    return false;
-}
-
-/**
  * 依據全畫面縮放、適應視窗與縮放比例，計算並套用垂直閱讀器單張圖片尺寸
  * @param {HTMLImageElement} img - 目標圖片元素
  */
 function applyVerticalImageSizing(img) {
     if (!img || !img.naturalWidth || !img.naturalHeight) return;
-
-    const isFullScreen = Boolean(window.scriptSettings.fullScreenImage);
-    const isFit = Boolean(window.scriptSettings.fitToWindow);
-    const zoomScale = getVerticalZoomPercent() / 100;
-
     const boxW = Math.max(100, window.innerWidth * 0.96);
     const boxH = Math.max(100, window.innerHeight * 0.98);
-    const fitRatio = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
-
-    let baseRatio;
-    if (isFullScreen) {
-        baseRatio = fitRatio;
-    } else if (isFit) {
-        baseRatio = Math.min(1, fitRatio);
-    } else {
-        baseRatio = 1;
-    }
-
-    const finalRatio = baseRatio * zoomScale;
-    img.style.width = `${Math.max(1, Math.round(img.naturalWidth * finalRatio))}px`;
-    img.style.height = `${Math.max(1, Math.round(img.naturalHeight * finalRatio))}px`;
-    img.style.maxWidth = 'none';
-    img.style.maxHeight = 'none';
+    applyComputedImageDimensions(img, boxW, boxH, false);
 }
 
 /**
@@ -174,8 +134,7 @@ function recalculateVerticalImageSizes() {
  * 切換垂直閱讀器的圖片全畫面縮放模式（超出縮小／小於放大）
  */
 async function toggleVerticalFullScreenImage() {
-    window.scriptSettings.fullScreenImage = !window.scriptSettings.fullScreenImage;
-    await browser.storage.local.set({ fullScreenImage: window.scriptSettings.fullScreenImage });
+    await toggleFullScreenImageSetting();
     applyVerticalFitStyle();
 }
 
@@ -184,11 +143,8 @@ async function toggleVerticalFullScreenImage() {
  * @param {number} deltaPercent - 縮放百分比增減量
  */
 async function adjustVerticalImageZoom(deltaPercent) {
-    const current = getVerticalZoomPercent();
-    const next = Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, current + deltaPercent));
-    if (next === current) return;
-    window.scriptSettings.imageZoomScale = next;
-    await browser.storage.local.set({ imageZoomScale: next });
+    const changed = await adjustImageZoomSetting(deltaPercent);
+    if (!changed) return;
     applyVerticalFitStyle();
 }
 
@@ -196,30 +152,15 @@ async function adjustVerticalImageZoom(deltaPercent) {
  * 將垂直閱讀器的圖片縮放比例重設為 100%
  */
 async function resetVerticalImageZoom() {
-    window.scriptSettings.imageZoomScale = 100;
-    await browser.storage.local.set({ imageZoomScale: 100 });
+    await resetImageZoomSetting();
     applyVerticalFitStyle();
-}
-
-/**
- * 取得正規化後的垂直閱讀器圖片亮度百分比 (60 ~ 100)
- * @returns {number}
- */
-function getVerticalBrightness() {
-    const raw = Number(window.scriptSettings.readerBrightness);
-    if (!Number.isFinite(raw)) return 100;
-    return Math.max(60, Math.min(100, Math.round(raw)));
 }
 
 /**
  * 循環切換垂直閱讀器的夜間亮度（100% -> 85% -> 70% -> 60% -> 100%）
  */
 async function cycleVerticalBrightness() {
-    const current = getVerticalBrightness();
-    const idx = BRIGHTNESS_LEVELS.indexOf(current);
-    const next = idx === -1 ? BRIGHTNESS_LEVELS[1] : BRIGHTNESS_LEVELS[(idx + 1) % BRIGHTNESS_LEVELS.length];
-    window.scriptSettings.readerBrightness = next;
-    await browser.storage.local.set({ readerBrightness: next });
+    await cycleReaderBrightnessSetting();
     applyVerticalFitStyle();
 }
 
@@ -267,9 +208,10 @@ function applyVerticalFitStyle() {
     const fsBtn = document.getElementById('exh-vertical-fullscreen-btn');
     const zoomResetBtn = document.getElementById('exh-vertical-zoom-reset-btn');
     const brightnessBtn = document.getElementById('exh-vertical-brightness-btn');
+    const origBtn = document.getElementById('exh-vertical-original-btn');
     const isFullScreen = Boolean(window.scriptSettings.fullScreenImage);
-    const zoomPercent = getVerticalZoomPercent();
-    const brightness = getVerticalBrightness();
+    const zoomPercent = getNormalizedZoomPercent();
+    const brightness = getNormalizedBrightness();
 
     style.textContent = `
         #exh-vertical-viewer img.exh-vertical-img {
@@ -309,6 +251,16 @@ function applyVerticalFitStyle() {
         brightnessBtn.style.borderColor = brightness < 100 ? '#3b82f6' : '#555';
         brightnessBtn.style.color = brightness < 100 ? '#fff' : '#ddd';
     }
+    if (origBtn) {
+        const preferOrig = Boolean(window.scriptSettings.preferOriginalDownload);
+        origBtn.textContent = preferOrig
+            ? (i18n.readerBtnOriginalOn || '原圖:開')
+            : (i18n.readerBtnOriginalOff || '原圖:關');
+        origBtn.title = i18n.readerTitleToggleOriginal || '切換單頁與打包下載是否優先抓取未壓縮原圖';
+        origBtn.style.background = preferOrig ? '#2563eb' : 'rgba(255, 255, 255, 0.1)';
+        origBtn.style.borderColor = preferOrig ? '#3b82f6' : '#555';
+        origBtn.style.color = preferOrig ? '#fff' : '#ddd';
+    }
     recalculateVerticalImageSizes();
 }
 
@@ -317,61 +269,35 @@ function applyVerticalFitStyle() {
  */
 function openVerticalJumpInput() {
     const bar = document.getElementById('exh-vertical-bar');
-    if (!bar || document.getElementById('exh-vertical-jump-input')) return;
-
     const totalPages = window.navigationContext.totalImageCount || window.navigationContext.masterList.length || 1;
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.id = 'exh-vertical-jump-input';
-    input.min = '1';
-    input.max = String(totalPages);
-    input.value = String(currentVisibleIndex + 1);
-    input.style.cssText = `
-        width: 58px;
-        padding: 2px 6px;
-        font-size: 12px;
-        border: 1px solid #3b82f6;
-        border-radius: 4px;
-        background: #1f2937;
-        color: #fff;
-        outline: none;
-    `;
-
-    const removeInput = () => {
-        if (input.isConnected) input.remove();
-    };
-
-    input.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape') {
-            removeInput();
-            return;
-        }
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const pageNum = parseInt(input.value, 10);
-        removeInput();
-        if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > totalPages) return;
-
-        const targetIndex = pageNum - 1;
-        const container = document.getElementById('exh-vertical-viewer');
-        const targetEl = container?.querySelector(`[data-index="${targetIndex}"]`);
-        if (targetEl) {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            updateVerticalActivePage(targetIndex, targetEl.dataset.pageUrl);
-        }
-    });
-
-    input.addEventListener('blur', removeInput);
-
     const statusText = document.getElementById('exh-vertical-status-text');
-    if (statusText && statusText.parentElement === bar) {
-        statusText.insertAdjacentElement('afterend', input);
-    } else {
-        bar.prepend(input);
-    }
-    input.focus();
-    input.select();
+
+    openReaderJumpPageInput({
+        container: bar,
+        inputId: 'exh-vertical-jump-input',
+        anchorEl: statusText,
+        currentPage: currentVisibleIndex + 1,
+        totalPages,
+        cssText: `
+            width: 58px;
+            padding: 2px 6px;
+            font-size: 12px;
+            border: 1px solid #3b82f6;
+            border-radius: 4px;
+            background: #1f2937;
+            color: #fff;
+            outline: none;
+        `,
+        onJump: (pageNum) => {
+            const targetIndex = pageNum - 1;
+            const container = document.getElementById('exh-vertical-viewer');
+            const targetEl = container?.querySelector(`[data-index="${targetIndex}"]`);
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                updateVerticalActivePage(targetIndex, targetEl.dataset.pageUrl);
+            }
+        },
+    });
 }
 
 /**
@@ -422,17 +348,7 @@ function createVerticalFloatingBar() {
         cursor: pointer;
     `;
     fitBtn.addEventListener('click', async () => {
-        if (window.scriptSettings.fullScreenImage) {
-            window.scriptSettings.fullScreenImage = false;
-            window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
-            await browser.storage.local.set({
-                fullScreenImage: false,
-                fitToWindow: window.scriptSettings.fitToWindow
-            });
-        } else {
-            window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
-            await browser.storage.local.set({ fitToWindow: window.scriptSettings.fitToWindow });
-        }
+        await toggleFitToWindowSetting();
         applyVerticalFitStyle();
     });
 
@@ -475,30 +391,36 @@ function createVerticalFloatingBar() {
     brightnessBtn.style.cssText = btnBaseStyle;
     brightnessBtn.addEventListener('click', cycleVerticalBrightness);
 
+    const origToggleBtn = document.createElement('button');
+    origToggleBtn.id = 'exh-vertical-original-btn';
+    origToggleBtn.style.cssText = btnBaseStyle;
+    origToggleBtn.addEventListener('click', async () => {
+        await togglePreferOriginalDownloadSetting();
+        applyVerticalFitStyle();
+    });
+
+    const archiveDownloadBtn = document.createElement('button');
+    archiveDownloadBtn.id = 'exh-vertical-cbz-btn';
+    archiveDownloadBtn.textContent = i18n.readerBtnDownloadArchive || '📦 整本';
+    archiveDownloadBtn.title = i18n.downloadGalleryCbzTitle || '打包下載整本畫廊 (.cbz / .zip，含 ComicInfo.xml)';
+    archiveDownloadBtn.style.cssText = btnBaseStyle;
+    archiveDownloadBtn.addEventListener('click', () => {
+        startGalleryArchiveDownload();
+    });
+
     const exitKey = (window.scriptSettings.keyExit || 'E').toUpperCase();
-    const exitBtn = document.createElement('a');
-    exitBtn.href = sanitizeSafeGalleryUrl(window.navigationContext.backToGalleryUrl) || '#';
-    exitBtn.title = i18n.keyExitWithShortcut
-        ? i18n.keyExitWithShortcut.replace('{key}', exitKey)
-        : `Back to Gallery (${exitKey})`;
-    const exitIcon = document.createElement('img');
-    exitIcon.src = `${window.location.origin}/img/b.png`;
-    exitIcon.style.cssText = 'height: 16px; display: block;';
-    exitIcon.referrerPolicy = 'no-referrer';
-    exitIcon.onerror = () => {
-        exitIcon.remove();
-        exitBtn.textContent = '↩';
-    };
-    exitBtn.appendChild(exitIcon);
-    exitBtn.style.cssText = `display: flex; align-items: center; padding: 3px; border-radius: 4px;`;
-    exitBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const target = sanitizeSafeGalleryUrl(
-            window.navigationContext.backToGalleryUrl || window.navigationContext.cleanBaseGalleryUrl
-        );
-        if (target) {
-            window.location.href = target;
-        }
+    const exitBtn = createBackToGalleryLink({
+        title: i18n.keyExitWithShortcut
+            ? i18n.keyExitWithShortcut.replace('{key}', exitKey)
+            : `Back to Gallery (${exitKey})`,
+        iconHeightPx: 16,
+        cssText: 'display: flex; align-items: center; padding: 3px; border-radius: 4px;',
+        onExit: () => {
+            const target = getSafeBackToGalleryUrl();
+            if (target) {
+                window.location.href = target;
+            }
+        },
     });
 
     bar.appendChild(statusText);
@@ -508,6 +430,8 @@ function createVerticalFloatingBar() {
     bar.appendChild(zoomResetBtn);
     bar.appendChild(zoomInBtn);
     bar.appendChild(brightnessBtn);
+    bar.appendChild(origToggleBtn);
+    bar.appendChild(archiveDownloadBtn);
     bar.appendChild(exitBtn);
     bar.style.display = window.scriptSettings.hidePreviewBar ? 'none' : 'flex';
     document.body.appendChild(bar);
@@ -524,29 +448,7 @@ async function loadVerticalImage(placeholder) {
     const galleryId = window.navigationContext.galleryId;
 
     try {
-        if (!window.navigationContext.preloadedPages) {
-            window.navigationContext.preloadedPages = new Map();
-        }
-        let imgUrl = window.navigationContext.preloadedPages.get(pageUrl) || null;
-
-        if (!imgUrl) {
-            const { preloadedPages } = await browser.runtime.sendMessage({ type: 'get_all_links', galleryId }).catch(() => ({}));
-            if (preloadedPages && preloadedPages[pageUrl]) {
-                imgUrl = preloadedPages[pageUrl];
-                window.navigationContext.preloadedPages.set(pageUrl, imgUrl);
-            }
-        }
-
-        if (!imgUrl) {
-            const doc = await fetchAndParsePage(pageUrl);
-            if (!doc) throw new Error("無法解析頁面文檔。");
-
-            imgUrl = doc.getElementById('img')?.src;
-            if (imgUrl) {
-                window.navigationContext.preloadedPages.set(pageUrl, imgUrl);
-                await browser.runtime.sendMessage({ type: 'cache_image', galleryId, pageUrl, imageUrl: imgUrl }).catch(() => {});
-            }
-        }
+        const imgUrl = await resolveCachedPageImageUrl(galleryId, pageUrl);
 
         if (!placeholder.isConnected) return;
 
@@ -628,53 +530,41 @@ async function loadVerticalImage(placeholder) {
 }
 
 function handleVerticalKeyDown(event) {
-    const tagName = event.target?.tagName;
-    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || event.target?.isContentEditable) return;
+    if (isEditableEventTarget(event.target)) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
 
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyFit)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyFit)) {
         event.preventDefault();
-        if (window.scriptSettings.fullScreenImage) {
-            window.scriptSettings.fullScreenImage = false;
-            window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
-            browser.storage.local.set({
-                fullScreenImage: false,
-                fitToWindow: window.scriptSettings.fitToWindow
-            });
-        } else {
-            window.scriptSettings.fitToWindow = !window.scriptSettings.fitToWindow;
-            browser.storage.local.set({ fitToWindow: window.scriptSettings.fitToWindow });
-        }
-        applyVerticalFitStyle();
+        toggleFitToWindowSetting().then(() => applyVerticalFitStyle());
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyFullScreen)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyFullScreen)) {
         event.preventDefault();
         toggleVerticalFullScreenImage();
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyZoomIn)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyZoomIn)) {
         event.preventDefault();
         adjustVerticalImageZoom(ZOOM_STEP_PERCENT);
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyZoomOut)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyZoomOut)) {
         event.preventDefault();
         adjustVerticalImageZoom(-ZOOM_STEP_PERCENT);
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyZoomReset)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyZoomReset)) {
         event.preventDefault();
         resetVerticalImageZoom();
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyReload)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyReload)) {
         event.preventDefault();
         reloadCurrentVerticalImage();
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyHide)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyHide)) {
         event.preventDefault();
         const nextHidden = !Boolean(window.scriptSettings.hidePreviewBar);
         window.scriptSettings.hidePreviewBar = nextHidden;
@@ -685,15 +575,13 @@ function handleVerticalKeyDown(event) {
         browser.storage.local.set({ hidePreviewBar: nextHidden }).catch(() => {});
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyExit)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyExit)) {
         event.preventDefault();
-        const target = sanitizeSafeGalleryUrl(
-            window.navigationContext.backToGalleryUrl || window.navigationContext.cleanBaseGalleryUrl
-        );
+        const target = getSafeBackToGalleryUrl();
         if (target) window.location.href = target;
         return;
     }
-    if (matchesVerticalHotkey(key, window.scriptSettings.keyClear)) {
+    if (matchesReaderHotkey(key, window.scriptSettings.keyClear)) {
         event.preventDefault();
         window.navigationContext.preloadedPages?.clear();
         browser.runtime.sendMessage({ type: 'clear_all_cache' }).then(response => {
@@ -712,15 +600,7 @@ function handleVerticalKeyDown(event) {
 }
 
 async function runVerticalReader() {
-    originalBodyOverflow = document.body.style.overflow || '';
-    hiddenElements = [];
-    Array.from(document.body.children).forEach(child => {
-        if (child.id !== 'exh-vertical-bar') {
-            hiddenElements.push({ element: child, display: child.style.display || '' });
-            child.style.display = 'none';
-        }
-    });
-    document.body.style.overflow = 'auto';
+    savedBodySnapshot = hidePageBodyChildren(['exh-vertical-bar', 'exh-cbz-progress-panel'], 'auto');
 
     createVerticalFloatingBar();
 
@@ -824,7 +704,7 @@ async function runVerticalReader() {
     });
 
     // 若進入時並非第 1 頁，自動捲動定位至目標頁碼
-    const initialPageNum = parsePageNumFromUrl(window.location.href);
+    const initialPageNum = parsePageNumberIntFromUrl(window.location.href);
     if (initialPageNum && initialPageNum > 1 && initialPageNum <= placeholders.length) {
         const targetIndex = initialPageNum - 1;
         currentVisibleIndex = targetIndex;
@@ -858,7 +738,7 @@ function listenForVerticalSettingsChanges() {
                 bar.style.display = window.scriptSettings.hidePreviewBar ? 'none' : 'flex';
             }
         }
-        if (changes.fitToWindow || changes.fullScreenImage || changes.imageZoomScale || changes.readerBrightness) {
+        if (changes.fitToWindow || changes.fullScreenImage || changes.imageZoomScale || changes.readerBrightness || changes.preferOriginalDownload) {
             if (changes.fitToWindow !== undefined) {
                 window.scriptSettings.fitToWindow = changes.fitToWindow.newValue;
             }
@@ -870,6 +750,9 @@ function listenForVerticalSettingsChanges() {
             }
             if (changes.readerBrightness !== undefined) {
                 window.scriptSettings.readerBrightness = changes.readerBrightness.newValue;
+            }
+            if (changes.preferOriginalDownload !== undefined) {
+                window.scriptSettings.preferOriginalDownload = Boolean(changes.preferOriginalDownload.newValue);
             }
             applyVerticalFitStyle();
         }
@@ -914,12 +797,7 @@ export function teardownVerticalReader() {
     const fitStyle = document.getElementById('exh-vertical-fit-style');
     if (fitStyle) fitStyle.remove();
 
-    hiddenElements.forEach(({ element, display }) => {
-        if (element && element.style) {
-            element.style.display = display || '';
-        }
-    });
-    hiddenElements = [];
-    document.body.style.overflow = originalBodyOverflow;
+    restorePageBodyChildren(savedBodySnapshot);
+    savedBodySnapshot = null;
     hasInitializedVerticalReader = false;
 }

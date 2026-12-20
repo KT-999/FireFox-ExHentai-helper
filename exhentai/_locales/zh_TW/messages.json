@@ -710,5 +710,137 @@
   },
   "gridBackToTopTitle": {
     "message": "返回頂部"
+  },
+  "downloadGalleryCbzBtn": {
+    "message": "📦 打包下載 (.cbz)"
+  },
+  "downloadGalleryCbzTitle": {
+    "message": "打包下載整本畫廊 (.cbz / .zip，含 ComicInfo.xml)"
+  },
+  "readerBtnDownloadArchive": {
+    "message": "📦 整本"
+  },
+  "cbzPanelHeader": {
+    "message": "📦 畫廊打包下載"
+  },
+  "cbzFormatToggleTitle": {
+    "message": "點擊切換輸出格式 (.cbz / .zip)"
+  },
+  "cbzStatusIndexing": {
+    "message": "正在索引分頁 ({current}/{total})..."
+  },
+  "cbzStatusDownloading": {
+    "message": "正在下載圖片 ({done}/{total})..."
+  },
+  "cbzStatusPackaging": {
+    "message": "正在封裝壓縮檔..."
+  },
+  "cbzStatusCompleted": {
+    "message": "✅ 下載完成（共 {done}/{total} 張）"
+  },
+  "cbzStatusCompletedWithErrors": {
+    "message": "⚠ 已封裝 {done}/{total} 張（失敗 {failed} 張）"
+  },
+  "cbzStatusCancelled": {
+    "message": "⏹ 已取消打包下載"
+  },
+  "cbzStatusFailed": {
+    "message": "❌ 打包下載失敗"
+  },
+  "cbzCancelBtn": {
+    "message": "取消"
+  },
+  "cbzCloseBtn": {
+    "message": "關閉"
+  },
+  "quickPeekBtnLabel": {
+    "message": "🔍 預覽"
+  },
+  "quickPeekBtnTitle": {
+    "message": "快速預覽畫廊縮圖、標籤與資訊"
+  },
+  "quickPeekLoading": {
+    "message": "正在載入畫廊預覽..."
+  },
+  "quickPeekLoadFailed": {
+    "message": "❌ 無法載入畫廊預覽"
+  },
+  "quickPeekOpenGallery": {
+    "message": "開啟完整畫廊 ↗"
+  },
+  "quickPeekStartReading": {
+    "message": "▶ 從第 1 頁閱讀"
+  },
+  "quickPeekPagesCount": {
+    "message": "{count} 頁"
+  },
+  "quickPeekUploaderLabel": {
+    "message": "上傳者："
+  },
+  "quickPeekTagsHeader": {
+    "message": "完整標籤"
+  },
+  "quickPeekThumbsHeader": {
+    "message": "縮圖預覽（點擊直達該頁閱讀）"
+  },
+  "quickPeekNoTags": {
+    "message": "無標籤資訊"
+  },
+  "quickPeekCloseTitle": {
+    "message": "關閉預覽 (Esc)"
+  },
+  "preferOriginalDownload": {
+    "message": "優先下載未壓縮原圖 (Download original)："
+  },
+  "readerBtnOriginalOn": {
+    "message": "原圖:開"
+  },
+  "readerBtnOriginalOff": {
+    "message": "原圖:關"
+  },
+  "readerTitleToggleOriginal": {
+    "message": "切換單頁與打包下載是否優先抓取未壓縮原圖"
+  },
+  "archiveHelperBtn": {
+    "message": "🧲 種子 / H@H"
+  },
+  "archiveHelperBtnTitle": {
+    "message": "開啟種子 (.torrent) 與 H@H 歸檔下載輔助面板"
+  },
+  "archiveHelperModalTitle": {
+    "message": "🧲 種子與 H@H 歸檔輔助"
+  },
+  "archiveHelperLoading": {
+    "message": "正在讀取種子與歸檔資訊..."
+  },
+  "archiveHelperLoadFailed": {
+    "message": "❌ 無法讀取種子或歸檔頁面"
+  },
+  "archiveHelperTorrentsSection": {
+    "message": "種子檔案 (.torrent)"
+  },
+  "archiveHelperNoTorrents": {
+    "message": "此畫廊目前沒有可用的種子檔。"
+  },
+  "archiveHelperDownloadTorrent": {
+    "message": "⬇ 下載 .torrent"
+  },
+  "archiveHelperOpenTorrentPage": {
+    "message": "開啟原生種子頁 ↗"
+  },
+  "archiveHelperHathSection": {
+    "message": "H@H 客戶端遠端下載與歸檔 (archiver.php)"
+  },
+  "archiveHelperOpenArchiverPage": {
+    "message": "開啟原生歸檔視窗 ↗"
+  },
+  "archiveHelperHathOriginal": {
+    "message": "H@H 原圖"
+  },
+  "archiveHelperHathQueued": {
+    "message": "✅ 已送出 H@H 下載請求：{detail}"
+  },
+  "archiveHelperHathFailed": {
+    "message": "❌ 送出 H@H 請求失敗"
   }
 }

@@ -7,6 +7,11 @@
  * - 更新：將標籤搜尋框移至獨立的一行，以解決擁擠問題。
  */
 import { getI18nMessages } from './utils.js';
+import {
+    BOOKMARK_CATEGORY_ORDER,
+    extractTagValue,
+    getTagColorType,
+} from '../shared/tag_utils.js';
 
 let hasInitializedSearchEnhancer = false;
 let hasBoundSearchEnhancerClick = false;
@@ -181,24 +186,14 @@ function normalizeTag(tagString) {
     return isExcluded ? `-${cleaned}` : cleaned;
 }
 
-const VALID_TAG_TYPES = ['artist', 'group', 'parody', 'character', 'language', 'female', 'male', 'mixed', 'cosplay', 'reclass'];
-
 function getTagColorClass(tagKey) {
-    const baseKey = (tagKey || '').replace(/^-/, '');
-    const type = baseKey.split(':')[0];
-    const colorType = VALID_TAG_TYPES.includes(type) ? type : 'other';
-    return `exh-search-tag--${colorType}`;
+    return `exh-search-tag--${getTagColorType(tagKey)}`;
 }
 
 function renderTags(allTags, filter, searchTerm, container) {
     while (container.firstChild) {
         container.removeChild(container.firstChild);
     }
-
-    const getTagValue = (tagString) => {
-        const colonIndex = tagString.indexOf(':');
-        return colonIndex > -1 ? tagString.substring(colonIndex + 1).trim() : tagString;
-    };
 
     const categoryFilteredTags = filter === 'all'
         ? allTags
@@ -207,8 +202,8 @@ function renderTags(allTags, filter, searchTerm, container) {
     const finalFilteredTags = searchTerm === ''
         ? categoryFilteredTags
         : categoryFilteredTags.filter(t => {
-            const originalValue = getTagValue(t.original).toLowerCase();
-            const displayValue = getTagValue(t.display).toLowerCase();
+            const originalValue = extractTagValue(t.original).toLowerCase();
+            const displayValue = extractTagValue(t.display).toLowerCase();
             return originalValue.includes(searchTerm) || displayValue.includes(searchTerm);
         });
 
@@ -227,9 +222,6 @@ function renderTags(allTags, filter, searchTerm, container) {
 }
 
 const selectedSearchTags = new Set();
-
-// 與現有書籤排序規則一致：language → parody → group → artist → 其他(字母序)
-const BOOKMARK_CATEGORY_ORDER = ['language', 'parody', 'group', 'artist'];
 
 function compareTagKeys(aKey, bKey) {
     const cleanA = (aKey || '').replace(/^-/, '');

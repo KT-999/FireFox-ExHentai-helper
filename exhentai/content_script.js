@@ -68,6 +68,7 @@ window.scriptSettings = window.scriptSettings || {
     doublePageAutoSpread: true,
     enableWheelFlip: true,
     enableClickFlip: false,
+    preferOriginalDownload: false,
     hideCompletedInGrid: false,
     reverseReadingDirection: false,
     preloadCount: 3,
@@ -117,8 +118,12 @@ async function main() {
     moduleInitState.mainInProgress = true;
     browser.runtime.sendMessage({ type: 'sync_auth_cookies' }).catch(() => {});
 
-    // 1. 載入設定與判斷頁面類型並初始化對應模組
+    // 1. 載入共用預設設定並與儲存區合併，再判斷頁面類型並初始化對應模組
     try {
+        const schemaModule = await importModuleWithRetry('settings_schema', 'shared/settings_schema.js', { retries: 1 });
+        if (schemaModule?.DEFAULT_CONTENT_SETTINGS) {
+            window.scriptSettings = { ...schemaModule.DEFAULT_CONTENT_SETTINGS, ...window.scriptSettings };
+        }
         const settings = await browser.storage.local.get(window.scriptSettings);
         Object.assign(window.scriptSettings, settings);
 
@@ -147,6 +152,11 @@ async function main() {
             const blockerModule = await importModuleWithRetry('uploader_blocker', 'modules/uploader_blocker.js', { retries: 1 });
             if (blockerModule) {
                 await initModuleOnce('uploader_blocker', () => blockerModule.initUploaderBlocker());
+            }
+
+            const quickPeekModule = await importModuleWithRetry('quick_peek', 'modules/quick_peek.js', { retries: 1 });
+            if (quickPeekModule) {
+                await initModuleOnce('quick_peek', () => quickPeekModule.initQuickPeekListButtons());
             }
 
             if (window.scriptSettings.enableGridView) {
