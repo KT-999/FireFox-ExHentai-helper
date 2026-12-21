@@ -1,5 +1,9 @@
 # ExHentai 小幫手 - 更新履歷
 
+## [2.0.1] - 2026-12-21
+### 修正 (Fixed)
+- **修復網格視圖評分星星 (`.ir`) 無法顯示 Bug (`grid_view.js`)**：移除 `.exh-grid-info .ir` 中硬編碼主網域的 `background-image: url(${window.location.origin}/img/ir.png)` 與 `background-repeat`，讓評分星星直接繼承表站（`ehgt.org`）與裡站（`s.exhentai.org`）網站原生 `.ir` 樣式，避免高權重 CSS 覆蓋導致 404 破圖。
+
 ## [2.0.0] - 2026-12-20
 ### 新增 (Added)
 - **整本畫廊 `.cbz` / `.zip` 串流打包下載 (`gallery_downloader.js`)**：

@@ -241,8 +241,6 @@ function buildGridViewCSS(columns) {
             width: 80px;
             height: 16px;
             vertical-align: middle;
-            background-image: url(${window.location.origin}/img/ir.png);
-            background-repeat: no-repeat;
             margin: 0 auto 8px;
         }
         .exh-grid-footer {
